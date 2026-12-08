@@ -27,7 +27,9 @@ const neonAuthBaseUrl = String(process.env.NEON_AUTH_BASE_URL || '').trim().repl
 const neonAuthJwksUrl = String(process.env.NEON_AUTH_JWKS_URL || (neonAuthBaseUrl ? `${neonAuthBaseUrl}/.well-known/jwks.json` : '')).trim();
 const verifyManagedToken = createManagedTokenVerifier(neonAuthBaseUrl, neonAuthJwksUrl);
 const managedAuthEnabled = Boolean(verifyManagedToken);
+const trustProxyCidrs = String(process.env.TRUST_PROXY_CIDRS || '').split(',').map((value) => value.trim()).filter(Boolean);
 const app = Fastify({
+  trustProxy: trustProxyCidrs.length ? trustProxyCidrs : false,
   logger: { level: process.env.LOG_LEVEL || 'info', serializers: { req: (request) => ({ method: request.method, url: (() => { try { return new URL(request.url, 'http://localhost').pathname; } catch { return '/'; } })() }) } },
   bodyLimit: 16 * 1024,
 });
@@ -50,10 +52,12 @@ const maxAudience = positiveLimit('MAX_AUDIENCE_PER_ROOM', 2000, 10000);
 const maxWebSockets = positiveLimit('MAX_WEBSOCKET_CONNECTIONS', 5000, 20000);
 const showLeaseMs = positiveLimit('SHOW_CONTROL_LEASE_MS', 30_000, 120_000);
 const roomLookupsPerMinute = positiveLimit('ROOM_LOOKUPS_PER_MINUTE', 300, 60000);
+const publicRoomLookupsPerMinute = positiveLimit('PUBLIC_ROOM_LOOKUPS_PER_MINUTE', maxAudience * 2, 20000);
 const operatorCommandsPerWindow = positiveLimit('OPERATOR_COMMANDS_PER_10_SECONDS', 200, 2000);
 const startLeadMs = 1200;
 const createTimestamps = new Map();
 const roomLookupTimestamps = new Map();
+const publicRoomLookupBuckets = new Map();
 const operatorCommandTimestamps = new Map();
 function consumeRateLimit(map, key, limit, windowMs, now = Date.now()) {
   const recent = (map.get(key) || []).filter((timestamp) => now - timestamp < windowMs);
@@ -66,6 +70,26 @@ function consumeRateLimit(map, key, limit, windowMs, now = Date.now()) {
   if (!map.has(key) && map.size >= 5000) map.delete(map.keys().next().value);
   map.delete(key); map.set(key, recent);
   return { allowed: true, retryAfter: 0 };
+}
+function consumeTokenBucket(map, key, capacity, windowMs, now = Date.now()) {
+  const previous = map.get(key) || { tokens: capacity, updatedAt: now };
+  const elapsed = Math.max(0, now - previous.updatedAt);
+  const tokens = Math.min(capacity, previous.tokens + elapsed * capacity / windowMs);
+  if (tokens < 1) {
+    const retryAfter = Math.max(1, Math.ceil((1 - tokens) * windowMs / capacity / 1000));
+    map.delete(key); map.set(key, { tokens, updatedAt: now });
+    return { allowed: false, retryAfter };
+  }
+  if (!map.has(key) && map.size >= 5000) map.delete(map.keys().next().value);
+  map.delete(key); map.set(key, { tokens: tokens - 1, updatedAt: now });
+  return { allowed: true, retryAfter: 0 };
+}
+function limitPublicRoomLookup(req, reply) {
+  const rate = consumeTokenBucket(publicRoomLookupBuckets, req.ip, publicRoomLookupsPerMinute, 60_000);
+  if (rate.allowed) return true;
+  reply.header('Retry-After', String(rate.retryAfter));
+  reply.code(429).send({ error: 'Room lookup limit reached; try again shortly' });
+  return false;
 }
 function siteOrigin(req) {
   if (configuredBase) return configuredBase.origin;
@@ -373,6 +397,7 @@ app.get('/assets/managed-auth.js', async (_req, reply) => {
 });
 app.get('/join/:id', async (req, reply) => {
   reply.header('Cache-Control', 'no-store');
+  if (!limitPublicRoomLookup(req, reply)) return;
   const id = req.params.id;
   const room = rooms.get(id);
   if (!/^\d{6}$/.test(id) || !room || room.expiresAt <= Date.now()) {
@@ -417,6 +442,7 @@ app.post('/api/rooms', async (req, reply) => {
   return { room: roomState(room), token, url, qr };
 });
 app.get('/api/rooms/:id', async (req, reply) => {
+  if (!limitPublicRoomLookup(req, reply)) return;
   const room = rooms.get(req.params.id);
   if (!/^\d{6}$/.test(req.params.id) || !room || room.expiresAt <= Date.now()) {
     const rate = consumeRateLimit(roomLookupTimestamps, req.ip, roomLookupsPerMinute, 60_000);

@@ -137,7 +137,7 @@ test('HTTP and WebSocket room lifecycle, timing, reconnect, and authorization', 
   const reconnectModule=await fetch(`${base}/assets/operator-connection.js`);assert.equal(reconnectModule.status,200);assert.match(reconnectModule.headers.get('content-type'),/javascript/);assert.match(await reconnectModule.text(),/classifyOperatorDisconnect/);const lucideModule=await fetch(`${base}/assets/lucide.js`);assert.equal(lucideModule.status,200);assert.match(await lucideModule.text(),/globe:/);
   const safetyModule=await fetch(`${base}/assets/safety.js`);assert.equal(safetyModule.status,200);assert.match(await safetyModule.text(),/export function sampleTorch/);
   const homeModule=await fetch(`${base}/assets/home.js`);assert.equal(homeModule.status,200);assert.match(await homeModule.text(),/setTheme/);const loginModule=await fetch(`${base}/assets/login.js`);assert.equal(loginModule.status,200);const loginModuleText=await loginModule.text();assert.match(loginModuleText,/signIn\.email/);assert.match(loginModuleText,/signIn\.social\(\{provider:'google'/);assert.match(loginModuleText,/lightsync\.host-login-intro\.v1/);const operatorModule=await fetch(`${base}/assets/operator.js`);assert.equal(operatorModule.status,200);const operatorModuleText=await operatorModule.text();assert.match(operatorModuleText,/readVerifiedAuth/);assert.doesNotMatch(operatorModuleText,/authClient\.token\(/);const authSessionModule=await fetch(`${base}/assets/auth-session.js`);assert.equal(authSessionModule.status,200);assert.match(await authSessionModule.text(),/api\/auth\/token/);
-  const styles=await fetch(`${base}/assets/styles.css`);assert.equal(styles.status,200);const stylesText=await styles.text();assert.match(stylesText,/operator-page\[data-ambient=running\]/);assert.match(stylesText,/home-page\[data-theme=light\]/);assert.match(stylesText,/home-primary-action[^}]*border-radius:0/);assert.match(stylesText,/host-login-intro\.is-exiting \.host-login-intro-scale[^}]*filter:blur\(2px\)/);assert.match(stylesText,/\.host-login-intro-logo\{[^}]*width:clamp\(96px,13vh,140px\)/);assert.match(stylesText,/host-login-outline-draw/);assert.match(stylesText,/host-login-fill-up/);assert.match(stylesText,/stroke-dasharray:900/);assert.doesNotMatch(stylesText,/repeating-linear-gradient\(to bottom,#000 0 1px/);assert.match(stylesText,/\.brand-icon\{[^}]*font:800 25px/);assert.match(stylesText,/prefers-reduced-motion:reduce[^}]*animation:none!important/);
+  const styles=await fetch(`${base}/assets/styles.css`);assert.equal(styles.status,200);const stylesText=await styles.text();assert.match(stylesText,/operator-page\[data-ambient=running\]/);assert.match(stylesText,/home-page\[data-theme=light\]/);assert.match(stylesText,/home-primary-action[^}]*border-radius:0/);assert.match(stylesText,/host-login-intro\.is-exiting \.host-login-intro-scale[^}]*filter:blur\(2px\)/);assert.match(stylesText,/\.host-login-intro-logo\{[^}]*width:clamp\(100px,13vh,140px\)/);assert.match(stylesText,/host-login-outline-draw/);assert.match(stylesText,/host-login-fill-up/);assert.match(stylesText,/stroke-dasharray:900/);assert.doesNotMatch(stylesText,/repeating-linear-gradient\(to bottom,#000 0 1px/);assert.match(stylesText,/\.brand-icon\{[^}]*font:800 25px/);assert.match(stylesText,/prefers-reduced-motion:reduce[^}]*animation:none!important/);
   const icon=await fetch(`${base}/favicon.svg`);assert.equal(icon.status,200);assert.match(icon.headers.get('content-type'),/image\/svg\+xml/);const iconSvg=await icon.text();assert.match(iconSvg,/font-family="Inter, Arial, sans-serif"/);assert.match(iconSvg,/font-weight="800"/);assert.match(iconSvg,/linearGradient/);assert.match(iconSvg,/>Ls<\/text>/);assert.doesNotMatch(iconSvg,/#e52dc7|5865f2/);const previewQr=await fetch(`${base}/assets/preview-qr.svg`);assert.equal(previewQr.status,200);assert.match(previewQr.headers.get('content-type'),/image\/svg\+xml/);assert.match(await previewQr.text(),/^<svg\b/);const introBootstrap=await fetch(`${base}/assets/host-intro-bootstrap.js`);assert.equal(introBootstrap.status,200);assert.match(introBootstrap.headers.get('content-type'),/javascript/);assert.match(await introBootstrap.text(),/host-login-intro-pending/);for(const asset of ['keyframe-editor.js','lucide.js'])assert.equal((await fetch(`${base}/assets/${asset}`)).status,200);
   for(const path of ['/.git/config','/.env','/src/server.js','/assets/server.js','/assets/operator.js.map','/assets/google-g-logo.png'])assert.equal((await fetch(`${base}${path}`)).status,404);
   const roomA=await create(base,'Pep rally'),roomB=await create(base,'Senior night');
@@ -286,7 +286,7 @@ test('client cannot forge sync-confirmed reconnect state', async (t) => {
 
 test('public room lookups and HTTP operator commands have bounded rates', async (t) => {
   const port=await freePort(),base=`http://127.0.0.1:${port}`;
-  const child=spawn(process.execPath,['src/server.js'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),PUBLIC_BASE_URL:base,NODE_ENV:'test',ROOM_LOOKUPS_PER_MINUTE:'2',OPERATOR_COMMANDS_PER_10_SECONDS:'1'},stdio:'ignore'});
+  const child=spawn(process.execPath,['src/server.js'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),PUBLIC_BASE_URL:base,NODE_ENV:'test',ROOM_LOOKUPS_PER_MINUTE:'2',PUBLIC_ROOM_LOOKUPS_PER_MINUTE:'4',OPERATOR_COMMANDS_PER_10_SECONDS:'1'},stdio:'ignore'});
   t.after(()=>child.kill());await waitForServer(base,child);
   const created=await create(base,'Rate limit check');
   assert.equal((await fetch(`${base}/join/${created.room.id}`)).status,200);
@@ -302,6 +302,19 @@ test('public room lookups and HTTP operator commands have bounded rates', async 
   operator.send(JSON.stringify({type:'command',command:'marquee',text:'too fast',commandId:3}));
   const websocketLimited=await nextMessage(operator,m=>m.type==='error'&&m.commandId===3);assert.match(websocketLimited.message,/rate limit/);
   operator.send(JSON.stringify({type:'command',command:'blackout',commandId:3}));assert.equal((await nextMessage(operator,m=>m.type==='ack'&&m.command==='blackout')).command,'blackout');operator.close();
+});
+
+test('successful public room lookups share a bounded budget across routes', async (t) => {
+  const port=await freePort(),base=`http://127.0.0.1:${port}`;
+  const child=spawn(process.execPath,['src/server.js'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),PUBLIC_BASE_URL:base,NODE_ENV:'test',TRUST_PROXY_CIDRS:'127.0.0.1',PUBLIC_ROOM_LOOKUPS_PER_MINUTE:'2'},stdio:'ignore'});
+  t.after(()=>child.kill());await waitForServer(base,child);
+  const created=await create(base,'Successful lookup limit');
+  const lookup=(ip)=>fetch(`${base}/api/rooms/${created.room.id}`,{headers:{'X-Forwarded-For':ip}});
+  assert.equal((await lookup('198.51.100.10')).status,200);
+  assert.equal((await fetch(`${base}/join/${created.room.id}`,{headers:{'X-Forwarded-For':'198.51.100.10'}})).status,200);
+  const limited=await lookup('198.51.100.10');
+  assert.equal(limited.status,429);assert.ok(Number(limited.headers.get('retry-after'))>=1);
+  assert.equal((await lookup('198.51.100.11')).status,200,'one client cannot exhaust another client’s bucket when trusted proxy hops are configured');
 });
 
 test('WebSocket connection cap rejects excess local connections', async (t) => {

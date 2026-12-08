@@ -30,7 +30,7 @@ document.body.append(addWindowButton);
 const addWindowDialog = document.createElement('dialog');
 addWindowDialog.className = 'add-window-dialog';
 addWindowDialog.setAttribute('aria-labelledby', 'add-window-title');
-addWindowDialog.innerHTML = '<header><div><div class="eyebrow">WORKSPACE</div><h2 id="add-window-title">Add a window</h2></div><button class="square-icon" value="close" formmethod="dialog" aria-label="Close window picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button></header><p>Drag a title bar to snap windows into place. Hold Shift while dragging to place a window freely over the canvas, or while resizing for a custom size. Release a floating window without Shift to return it to the grid. Resize from any edge or corner, or hide a window with right-click.</p><div class="add-window-options"><button type="button" data-add-window="sync-check"><strong>Sync check</strong><small>Manage the audience timing test.</small></button><button type="button" data-add-window="join-code"><strong>Room code &amp; QR</strong><small>Share the room with guests.</small></button><button type="button" data-add-window="effect-library"><strong>Effects library</strong><small>Choose and preview built-in looks.</small></button><button type="button" data-add-window="cue-sheet"><strong>Songs &amp; beat cues</strong><small>Upload local audio and edit detected beats.</small></button><button type="button" data-add-window="crowd-preview"><strong>Audience preview</strong><small>Preview the selected show output.</small></button><button type="button" data-add-window="show-controls"><strong>Live controls</strong><small>Transport, output and audience messaging.</small></button><button type="button" data-add-window="show-activity"><strong>Show activity</strong><small>Recent room events and connection status.</small></button></div>';
+addWindowDialog.innerHTML = '<header><div><div class="eyebrow">WORKSPACE</div><h2 id="add-window-title">Add a window</h2></div><button class="square-icon" value="close" formmethod="dialog" aria-label="Close window picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button></header><p>Drag a title bar to move a window beside another or change its order. Hold Shift while dragging to place a window freely over the canvas, or while resizing for a custom size. Release a floating window without Shift to return it to the layout. Resize from any edge or corner, or hide a window with right-click.</p><div class="add-window-options"><button type="button" data-add-window="sync-check"><strong>Sync check</strong><small>Manage the audience timing test.</small></button><button type="button" data-add-window="join-code"><strong>Room code &amp; QR</strong><small>Share the room with guests.</small></button><button type="button" data-add-window="effect-library"><strong>Effects library</strong><small>Choose and preview built-in looks.</small></button><button type="button" data-add-window="cue-sheet"><strong>Songs &amp; beat cues</strong><small>Upload local audio and edit detected beats.</small></button><button type="button" data-add-window="crowd-preview"><strong>Audience preview</strong><small>Preview the selected show output.</small></button><button type="button" data-add-window="show-controls"><strong>Live controls</strong><small>Transport, output and audience messaging.</small></button><button type="button" data-add-window="show-activity"><strong>Show activity</strong><small>Recent room events and connection status.</small></button></div>';
 document.body.append(addWindowDialog);
 const consoleView = document.querySelector('#console');
 function updateAddButtonVisibility() { addWindowButton.classList.toggle('hidden', !!consoleView?.classList.contains('hidden')); }
@@ -311,7 +311,9 @@ function startDrag(event) {
   if (!card) return;
   event.preventDefault(); movingWindow = card; card.classList.add('is-window-held');
   const rect = card.getBoundingClientRect();
-  pointerOrigin = { x: event.clientX, y: event.clientY, id: event.pointerId, grabX: event.clientX - rect.left, grabY: event.clientY - rect.top, rect };
+  pointerOrigin = { x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, id: event.pointerId, grabX: event.clientX - rect.left, grabY: event.clientY - rect.top, rect };
+  card.style.setProperty('--glass-x', `${Math.round((event.clientX - rect.left) / Math.max(1, rect.width) * 100)}%`);
+  card.style.setProperty('--glass-y', `${Math.round((event.clientY - rect.top) / Math.max(1, rect.height) * 100)}%`);
   event.currentTarget.setPointerCapture(event.pointerId);
   document.addEventListener('pointermove', dragMove);
   document.addEventListener('pointerup', endDrag, { once: true });
@@ -415,6 +417,12 @@ function dragMove(event) {
   const root = dragSlot?.parentElement;
   if (!root) return;
   root.classList.toggle('is-free-dragging', event.shiftKey);
+  const stepX = event.clientX - pointerOrigin.lastX, stepY = event.clientY - pointerOrigin.lastY;
+  pointerOrigin.lastX = event.clientX; pointerOrigin.lastY = event.clientY;
+  const tiltX = Math.max(-1.8, Math.min(1.8, -stepY * .12));
+  const tiltY = Math.max(-1.8, Math.min(1.8, stepX * .12));
+  draggedWindow.style.setProperty('--drag-tilt-x', `${tiltX.toFixed(2)}deg`);
+  draggedWindow.style.setProperty('--drag-tilt-y', `${tiltY.toFixed(2)}deg`);
   draggedWindow.style.left = `${event.clientX - pointerOrigin.grabX}px`;
   draggedWindow.style.top = `${event.clientY - pointerOrigin.grabY}px`;
   updateDragField({ currentTarget: root, clientX: event.clientX, clientY: event.clientY });
@@ -441,6 +449,8 @@ function endDrag(event) {
     const rootRect = freeDrop ? root.getBoundingClientRect() : null;
     for (const prop of ['position','zIndex','left','top','width','height','margin','pointerEvents','overflow']) draggedWindow.style.removeProperty(prop.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`));
     draggedWindow.classList.remove('is-dragging-window');
+    draggedWindow.style.removeProperty('--drag-tilt-x'); draggedWindow.style.removeProperty('--drag-tilt-y');
+    draggedWindow.style.removeProperty('--glass-x'); draggedWindow.style.removeProperty('--glass-y');
     if (freeDrop) {
       dragSlot?.remove(); root.append(draggedWindow);
       setFreePosition(draggedWindow, freeRect.left - rootRect.left - root.clientLeft + root.scrollLeft, freeRect.top - rootRect.top - root.clientTop + root.scrollTop, freeRect.width);
@@ -455,6 +465,7 @@ function endDrag(event) {
     saveWorkspace();
   }
   if (movingWindow) {
+    movingWindow.style.removeProperty('--glass-x'); movingWindow.style.removeProperty('--glass-y');
     const releasedWindow = movingWindow;
     releasedWindow.classList.remove('is-window-held'); releasedWindow.classList.add('is-window-releasing');
     setTimeout(() => releasedWindow.classList.remove('is-window-releasing'), 380);
