@@ -30,7 +30,7 @@ document.body.append(addWindowButton);
 const addWindowDialog = document.createElement('dialog');
 addWindowDialog.className = 'add-window-dialog';
 addWindowDialog.setAttribute('aria-labelledby', 'add-window-title');
-addWindowDialog.innerHTML = '<header><div><div class="eyebrow">WORKSPACE</div><h2 id="add-window-title">Add a window</h2></div><button class="square-icon" value="close" formmethod="dialog" aria-label="Close window picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button></header><p>Drag a title bar to move a window beside another or change its order. Hold Shift while dragging to place a window freely over the canvas, or while resizing for a custom size. Release a floating window without Shift to return it to the layout. Resize from any edge or corner, or hide a window with right-click.</p><div class="add-window-options"><button type="button" data-add-window="sync-check"><strong>Sync check</strong><small>Manage the audience timing test.</small></button><button type="button" data-add-window="join-code"><strong>Room code &amp; QR</strong><small>Share the room with guests.</small></button><button type="button" data-add-window="effect-library"><strong>Effects library</strong><small>Choose and preview built-in looks.</small></button><button type="button" data-add-window="cue-sheet"><strong>Songs &amp; beat cues</strong><small>Upload local audio and edit detected beats.</small></button><button type="button" data-add-window="crowd-preview"><strong>Audience preview</strong><small>Preview the selected show output.</small></button><button type="button" data-add-window="show-controls"><strong>Live controls</strong><small>Transport, output and audience messaging.</small></button><button type="button" data-add-window="show-activity"><strong>Show activity</strong><small>Recent room events and connection status.</small></button></div>';
+addWindowDialog.innerHTML = '<header><div><div class="eyebrow">WORKSPACE</div><h2 id="add-window-title">Add a window</h2></div><button class="square-icon" value="close" formmethod="dialog" aria-label="Close window picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button></header><p>Drag a title bar to move a window beside another or change its order. Hold Shift while dragging to place a window freely over the canvas, or while resizing for a custom size. Release a floating window without Shift to return it to the layout. Resize from any edge or corner, or hide a window with right-click.</p><div class="add-window-options"><button type="button" data-add-window="sync-check"><strong>Sync check</strong><small>Manage the audience timing test.</small></button><button type="button" data-add-window="join-code"><strong>Room code &amp; QR</strong><small>Share the room with guests.</small></button><button type="button" data-add-window="effect-library"><strong>Effects library</strong><small>Choose and preview built-in looks.</small></button><button type="button" data-add-window="effect-nodes"><strong>Effect Studio</strong><small>Build a custom look with connected nodes.</small></button><button type="button" data-add-window="cue-sheet"><strong>Songs &amp; beat cues</strong><small>Upload audio, analyze rhythm, and create a light score.</small></button><button type="button" data-add-window="keyframe-timeline"><strong>Keyframe timeline</strong><small>Arrange light changes along detected beats.</small></button><button type="button" data-add-window="crowd-preview"><strong>Audience preview</strong><small>Preview the selected show output.</small></button><button type="button" data-add-window="show-controls"><strong>Live controls</strong><small>Transport, output and audience messaging.</small></button><button type="button" data-add-window="show-activity"><strong>Show activity</strong><small>Recent room events and connection status.</small></button></div>';
 document.body.append(addWindowDialog);
 const consoleView = document.querySelector('#console');
 function updateAddButtonVisibility() { addWindowButton.classList.toggle('hidden', !!consoleView?.classList.contains('hidden')); }
@@ -112,7 +112,7 @@ function labelFor(card) {
   const labels = [
     ['audience-setup-card', 'AUDIENCE SYNC'], ['join-card', 'JOIN CODE'],
     ['crowd-preview-card', 'CROWD MONITOR'], ['effects-card', 'LIGHT DESIGN'], ['effect-graph-card', 'EFFECT NODES'],
-    ['cue-builder-card', 'BEAT SEQUENCER'],
+    ['cue-builder-card', 'BEAT SEQUENCER'], ['keyframe-timeline-card', 'KEYFRAME TIMELINE'],
     ['live-controls-card', 'LIVE CONSOLE'], ['activity-card', 'ROOM ACTIVITY'],
   ];
   return labels.find(([className]) => card.classList.contains(className))?.[1]
@@ -182,6 +182,7 @@ function setupRoots() {
           : card.classList.contains('crowd-preview-card') ? 'crowd-preview'
               : card.classList.contains('effects-card') ? 'effect-library'
                 : card.classList.contains('effect-graph-card') ? 'effect-nodes'
+                  : card.classList.contains('keyframe-timeline-card') ? 'keyframe-timeline'
               : card.classList.contains('cue-builder-card') ? 'cue-sheet'
                 : card.classList.contains('live-controls-card') ? 'show-controls'
                   : card.classList.contains('activity-card') ? 'show-activity' : `window-${children.indexOf(card)}`;
@@ -239,7 +240,7 @@ function updateDragField(event) {
   event.currentTarget.style.setProperty('--pointer-y', `${event.clientY - bounds.top}px`);
 }
 function defaultColumns(card) {
-  if (card.classList.contains('cue-builder-card') || card.classList.contains('effect-graph-card')) return 12;
+  if (card.classList.contains('cue-builder-card') || card.classList.contains('effect-graph-card') || card.classList.contains('keyframe-timeline-card')) return 12;
   if (card.classList.contains('audience-setup-card') || card.classList.contains('live-controls-card')) return 8;
   if (card.classList.contains('join-card') || card.classList.contains('activity-card')) return 4;
   if (card.classList.contains('crowd-preview-card')) return 7;

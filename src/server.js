@@ -616,7 +616,7 @@ wss.on('connection', (ws) => {
     if (ws.room && ws.role) {
       for (const [id, probe] of ws.room.clockProbes) if (probe.audience === ws || probe.operator === ws) ws.room.clockProbes.delete(id);
       if (ws.role === 'operator') ws.room.operators.delete(ws);
-      else { ws.room.waiting.delete(ws); ws.room.audience.delete(ws); }
+      else { ws.room.waiting.delete(ws); ws.room.audience.delete(ws); if (ws.room.waiting.size === 0 && ws.room.syncTest.active) ws.room.syncTest = { ...ws.room.syncTest, active: false, completed: true }; }
       publishPresence(ws.room);
     }
   });
