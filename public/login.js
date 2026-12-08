@@ -5,12 +5,20 @@ import { lucide } from './lucide.js';
 const $=(selector)=>document.querySelector(selector);
 let authClient=null,authMode='signin',verificationEmail='',initialNotice='';
 const THEME_KEY='crowdsync.controller.theme.v1';
+const LEGACY_THEME_KEY='crowdsync.home.theme';
+const HOST_LOGIN_INTRO_KEY='lightsync.host-login-intro.v1';
+function setHostLoginIntroPending(pending){
+  try{if(pending)sessionStorage.setItem(HOST_LOGIN_INTRO_KEY,'1');else sessionStorage.removeItem(HOST_LOGIN_INTRO_KEY)}catch{}
+}
 function setTheme(theme){
   document.body.dataset.theme=theme;
   const meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.content=theme==='light'?'#f1f0eb':'#090909';
 }
-try{setTheme(localStorage.getItem(THEME_KEY)==='light'?'light':'dark')}catch{setTheme('dark')}
+let savedTheme='dark';
+try{savedTheme=localStorage.getItem(THEME_KEY)||localStorage.getItem(LEGACY_THEME_KEY)||'dark'}catch{}
+setTheme(savedTheme==='light'?'light':'dark');
+if(['localhost','127.0.0.1','::1'].includes(location.hostname))$('#local-ui-preview-link').classList.remove('hidden');
 $('#google-icon').innerHTML=lucide('globe',18);
 
 function authFailureMessage(error,fallback){
@@ -51,7 +59,7 @@ function showSignInPrompt(emailVerified){
   setAuthMode('signin');
   $('#auth-message').textContent=emailVerified?'Your email is verified. Sign in to continue.':'We could not confirm your sign-in. Please sign in again.';
 }
-async function redirectIfSignedIn({promptSignIn=false,emailVerified=false}={}){
+async function redirectIfSignedIn({promptSignIn=false,emailVerified=false,showIntro=false}={}){
   const client=await requireAuthClient();
   const auth=await readVerifiedAuth(client);
   if(auth.status==='unverified'){showVerification(auth.user.email||'');return false}
@@ -66,6 +74,7 @@ async function redirectIfSignedIn({promptSignIn=false,emailVerified=false}={}){
     if(promptSignIn)showSignInPrompt(emailVerified);
     return false;
   }
+  if(showIntro)setHostLoginIntroPending(true);
   location.replace('/host');
   return true;
 }
@@ -100,7 +109,7 @@ async function submitAccountAuth(event){
       $('#email-verification-code').focus();
       return;
     }
-    const redirected=await redirectIfSignedIn({promptSignIn:true});
+    const redirected=await redirectIfSignedIn({promptSignIn:true,showIntro:true});
     if(!redirected&&authMode==='signup'){
       setAuthMode('signin');
       message.textContent='Your account is ready. Sign in to continue.';
@@ -122,7 +131,7 @@ async function submitEmailVerification(event){
     $('#verify-email-form').classList.add('hidden');
     $('#auth-options').classList.remove('hidden');
     setAuthMode('signin');
-    await redirectIfSignedIn({promptSignIn:true,emailVerified:true});
+    await redirectIfSignedIn({promptSignIn:true,emailVerified:true,showIntro:true});
   }catch(error){
     message.textContent=authFailureMessage(error,'That verification code could not be accepted. Check it and try again.');
   }finally{
@@ -146,12 +155,14 @@ async function resendEmailVerification(){
 }
 async function signInWithGoogle(button){
   button.disabled=true;
+  setHostLoginIntroPending(true);
   $('#auth-message').textContent='Connecting to Google…';
   try{
     const client=await requireAuthClient();
     const result=await client.signIn.social({provider:'google',callbackURL:`${location.origin}/host`});
     if(result.error)throw result.error;
   }catch(error){
+    setHostLoginIntroPending(false);
     $('#auth-message').textContent=authFailureMessage(error,'Google sign-in could not be started. Try again.');
     button.disabled=false;
   }
@@ -163,6 +174,7 @@ $('#google-sign-in').addEventListener('click',event=>signInWithGoogle(event.curr
 $('#verify-email-form').addEventListener('submit',submitEmailVerification);
 $('#verification-resend').addEventListener('click',resendEmailVerification);
 if(new URLSearchParams(location.search).get('auth')==='error'){
+  setHostLoginIntroPending(false);
   initialNotice='Google sign-in was cancelled or could not be completed. Try again.';
   const url=new URL(location.href);url.searchParams.delete('auth');history.replaceState(null,'',url.pathname+url.search+url.hash);
 }

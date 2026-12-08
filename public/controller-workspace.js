@@ -30,7 +30,7 @@ document.body.append(addWindowButton);
 const addWindowDialog = document.createElement('dialog');
 addWindowDialog.className = 'add-window-dialog';
 addWindowDialog.setAttribute('aria-labelledby', 'add-window-title');
-addWindowDialog.innerHTML = '<header><div><div class="eyebrow">WORKSPACE</div><h2 id="add-window-title">Add a window</h2></div><button class="square-icon" value="close" formmethod="dialog" aria-label="Close window picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button></header><p>Drag a title bar to snap windows into place. Hold Shift while dragging to place a window freely over the canvas and other windows. Resize from a lower corner or hide a window with right-click.</p><div class="add-window-options"><button type="button" data-add-window="sync-check"><strong>Sync check</strong><small>Manage the audience timing test.</small></button><button type="button" data-add-window="join-code"><strong>Room code &amp; QR</strong><small>Share the room with guests.</small></button><button type="button" data-add-window="effect-library"><strong>Effects library</strong><small>Choose and preview built-in looks.</small></button><button type="button" data-add-window="cue-sheet"><strong>Songs &amp; beat cues</strong><small>Upload local audio and edit detected beats.</small></button><button type="button" data-add-window="crowd-preview"><strong>Audience preview</strong><small>Preview the selected show output.</small></button><button type="button" data-add-window="show-controls"><strong>Live controls</strong><small>Transport, output and audience messaging.</small></button><button type="button" data-add-window="show-activity"><strong>Show activity</strong><small>Recent room events and connection status.</small></button></div>';
+addWindowDialog.innerHTML = '<header><div><div class="eyebrow">WORKSPACE</div><h2 id="add-window-title">Add a window</h2></div><button class="square-icon" value="close" formmethod="dialog" aria-label="Close window picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button></header><p>Drag a title bar to snap windows into place. Hold Shift while dragging to place a window freely over the canvas, or while resizing for a custom size. Release a floating window without Shift to return it to the grid. Resize from any edge or corner, or hide a window with right-click.</p><div class="add-window-options"><button type="button" data-add-window="sync-check"><strong>Sync check</strong><small>Manage the audience timing test.</small></button><button type="button" data-add-window="join-code"><strong>Room code &amp; QR</strong><small>Share the room with guests.</small></button><button type="button" data-add-window="effect-library"><strong>Effects library</strong><small>Choose and preview built-in looks.</small></button><button type="button" data-add-window="cue-sheet"><strong>Songs &amp; beat cues</strong><small>Upload local audio and edit detected beats.</small></button><button type="button" data-add-window="crowd-preview"><strong>Audience preview</strong><small>Preview the selected show output.</small></button><button type="button" data-add-window="show-controls"><strong>Live controls</strong><small>Transport, output and audience messaging.</small></button><button type="button" data-add-window="show-activity"><strong>Show activity</strong><small>Recent room events and connection status.</small></button></div>';
 document.body.append(addWindowDialog);
 const consoleView = document.querySelector('#console');
 function updateAddButtonVisibility() { addWindowButton.classList.toggle('hidden', !!consoleView?.classList.contains('hidden')); }
@@ -133,16 +133,25 @@ function addWindowBar(card) {
   bar.querySelector('.workspace-minimize').addEventListener('click', () => toggleMinimize(card));
   bar.querySelector('.workspace-hide').addEventListener('click', () => hideWindow(card));
   card.prepend(bar);
-  const resizeHandle = document.createElement('button');
-  resizeHandle.className = 'workspace-resize-handle'; resizeHandle.type = 'button';
-  resizeHandle.setAttribute('aria-label', `Resize ${label}`); resizeHandle.title = 'Drag to resize';
-  resizeHandle.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 15 15 5M9 15l6-6M13 15l2-2"/></svg>';
+  for (const [edge, description] of [['n','top edge'],['ne','top-right corner'],['e','right edge'],['se','bottom-right corner'],['s','bottom edge'],['sw','bottom-left corner'],['w','left edge'],['nw','top-left corner']]) {
+    const resizeHandle = document.createElement('button');
+    resizeHandle.className = 'workspace-resize-handle'; resizeHandle.type = 'button'; resizeHandle.dataset.resizeEdge = edge;
+    resizeHandle.setAttribute('aria-label', `Resize ${label} from the ${description}`); resizeHandle.title = `Resize from ${description}`;
+    if (edge === 'se') resizeHandle.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 15 15 5M9 15l6-6M13 15l2-2"/></svg>';
+    resizeHandle.addEventListener('pointerdown', startResize);
+    resizeHandle.addEventListener('keydown', resizeByKeyboard);
+    card.append(resizeHandle);
+  }
   const sizeReadout = document.createElement('output');
   sizeReadout.className = 'workspace-size-readout'; sizeReadout.setAttribute('aria-live', 'polite'); sizeReadout.setAttribute('aria-hidden', 'true');
   card.append(sizeReadout);
-  resizeHandle.addEventListener('pointerdown', startResize); card.append(resizeHandle);
   card.classList.add('workspace-window');
   card.dataset.windowLabel = label;
+}
+function syncWorkspaceWindowbarOffsets() {
+  for (const card of document.querySelectorAll('.workspace-window')) {
+    card.style.setProperty('--workspace-windowbar-sticky-top', `calc(0px - ${getComputedStyle(card).paddingTop})`);
+  }
 }
 function setupRoots() {
   for (const root of roots) {
@@ -164,7 +173,10 @@ function setupRoots() {
         const duplicates = [...card.querySelectorAll(`:scope > ${selector}`)];
         for (const element of duplicates.slice(1)) element.remove();
       }
-      if (card.dataset.workspaceReady) continue;
+      if (card.dataset.workspaceReady) {
+        if (card.querySelectorAll(':scope > .workspace-resize-handle').length !== 8) addWindowBar(card);
+        continue;
+      }
       const id = card.classList.contains('audience-setup-card') ? 'sync-check'
         : card.classList.contains('join-card') ? 'join-code'
           : card.classList.contains('crowd-preview-card') ? 'crowd-preview'
@@ -260,8 +272,7 @@ function updateResizeReadout(state = resizeState) {
   const width = Math.round(rect.width), height = Math.round(rect.height);
   const columns = Number(state.card.dataset.windowColumns) || state.gridColumns;
   const free = state.card.classList.contains('is-free-window');
-  const pixelWidth = state.responsive || free || !!state.card.dataset.windowWidth;
-  state.readout.textContent = `${free ? 'FREE' : pixelWidth ? 'GRID' : `${columns} COL`} · ${width} × ${height} px`;
+  state.readout.textContent = `${free ? 'FREE' : `${columns} COL`} · ${width} × ${height} px`;
 }
 function setFreePosition(card, x, y, width) {
   card.classList.add('is-free-window');
@@ -314,27 +325,54 @@ function startResize(event) {
   const rect = card.getBoundingClientRect(), columns = Number(card.dataset.windowColumns) || defaultColumns(card);
   const gap = Number.parseFloat(getComputedStyle(root).columnGap) || 0;
   const gridColumns = getComputedStyle(root).gridTemplateColumns.split(' ').length || 12;
-  resizeState = { card, root, readout: card.querySelector('.workspace-size-readout'), id: event.pointerId, x: event.clientX, y: event.clientY, width: rect.width, height: rect.height, columns, gridColumns, responsive: innerWidth <= 860, columnWidth: (root.clientWidth - gap * (gridColumns - 1)) / gridColumns + gap };
-  card.classList.add('is-resizing-window', 'is-window-held'); resizeState.readout?.setAttribute('aria-hidden', 'false'); updateResizeReadout(); event.currentTarget.setPointerCapture(event.pointerId);
+  resizeState = {
+    card, root, readout: card.querySelector('.workspace-size-readout'), id: event.pointerId,
+    x: event.clientX, y: event.clientY, width: rect.width, height: rect.height,
+    columns, gridColumns, responsive: innerWidth <= 860,
+    columnWidth: (root.clientWidth - gap * (gridColumns - 1)) / gridColumns + gap,
+    edge: event.currentTarget.dataset.resizeEdge,
+    freeX: Number(card.dataset.freeX) || 0, freeY: Number(card.dataset.freeY) || 0,
+  };
+  card.classList.add('is-resizing-window', 'is-window-held'); resizeState.readout?.setAttribute('aria-hidden', 'false');
+  root.classList.add('is-resizing'); updateResizeReadout(); event.currentTarget.setPointerCapture(event.pointerId);
   document.addEventListener('pointermove', resizeMove);
   document.addEventListener('pointerup', endResize, { once: true });
   document.addEventListener('pointercancel', endResize, { once: true });
 }
 function resizeMove(event) {
   if (!resizeState || event.pointerId !== resizeState.id) return;
-  const { card, root, x, y, width, height, columns, gridColumns, responsive, columnWidth } = resizeState;
+  const { card, root, x, y, width, height, columns, gridColumns, responsive, columnWidth, edge, freeX, freeY } = resizeState;
+  const deltaX = (event.clientX - x) * (edge.includes('w') ? -1 : 1);
+  const deltaY = (event.clientY - y) * (edge.includes('n') ? -1 : 1);
   const free = card.classList.contains('is-free-window');
-  if (free) {
-    const left = Number(card.dataset.freeX) || 0, maxWidth = Math.max(280, root.clientWidth - left);
-    setFreePosition(card, left, Number(card.dataset.freeY) || 0, snapToGrid(width + event.clientX - x, 32, 280, maxWidth));
-  } else if (responsive) {
-    setWindowWidth(card, snapToGrid(width + event.clientX - x, 32, 280, Math.max(280, root.clientWidth)));
-  } else {
-    const nextColumns = Math.max(2, Math.min(gridColumns, columns + Math.round((event.clientX - x) / Math.max(1, columnWidth))));
-    setWindowColumns(card, nextColumns);
+  if (edge.includes('e') || edge.includes('w')) {
+    if (free) {
+      const maxWidth = Math.max(280, root.clientWidth - freeX);
+      const nextWidth = event.shiftKey
+        ? Math.max(280, Math.min(maxWidth, width + deltaX))
+        : snapToGrid(width + deltaX, 32, 280, maxWidth);
+      setFreePosition(card, edge.includes('w') ? freeX + width - nextWidth : freeX, freeY, nextWidth);
+    } else if (responsive) {
+      const maxWidth = Math.max(280, root.clientWidth);
+      const nextWidth = event.shiftKey
+        ? Math.max(280, Math.min(maxWidth, width + deltaX))
+        : snapToGrid(width + deltaX, 32, 280, maxWidth);
+      setWindowWidth(card, nextWidth);
+    } else if (event.shiftKey) {
+      setWindowWidth(card, Math.max(280, Math.min(root.clientWidth, width + deltaX)));
+    } else {
+      const nextColumns = Math.max(2, Math.min(gridColumns, columns + Math.round(deltaX / Math.max(1, columnWidth))));
+      setWindowColumns(card, nextColumns);
+    }
   }
-  const maxHeight = Math.max(192, Math.min(1024, root.clientHeight - (Number(card.dataset.freeY) || 0)));
-  setWindowHeight(card, snapToGrid(height + event.clientY - y, 32, 192, maxHeight));
+  if (edge.includes('n') || edge.includes('s')) {
+    const maxHeight = Math.max(192, Math.min(1024, root.clientHeight - freeY));
+    const nextHeight = event.shiftKey
+      ? Math.max(192, Math.min(maxHeight, height + deltaY))
+      : snapToGrid(height + deltaY, 32, 192, maxHeight);
+    setWindowHeight(card, nextHeight);
+    if (free && edge.includes('n')) setFreePosition(card, freeX, freeY + height - nextHeight, Number(card.dataset.freeWidth) || width);
+  }
   root.classList.add('is-resizing'); updateResizeReadout();
 }
 function endResize() {
@@ -343,7 +381,7 @@ function endResize() {
   if (resizeState) {
     const { card, root, readout } = resizeState;
     card.classList.remove('is-resizing-window', 'is-window-held'); card.classList.add('is-window-releasing');
-    root.classList.remove('is-resizing'); readout.setAttribute('aria-hidden', 'true');
+    root.classList.remove('is-resizing'); readout?.setAttribute('aria-hidden', 'true');
     setTimeout(() => card.classList.remove('is-window-releasing'), 380); saveWorkspace();
   }
   resizeState = null;
@@ -368,9 +406,10 @@ function dragMove(event) {
     root.insertBefore(dragSlot, draggedWindow);
     draggedWindow.classList.remove('is-free-window');
     document.body.append(draggedWindow);
-    draggedWindow.classList.add('is-dragging-window');
     Object.assign(draggedWindow.style, { position: 'fixed', zIndex: '1000', left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, margin: '0', pointerEvents: 'none', overflow: 'hidden' });
-    root.classList.add('is-dragging'); animateReflow(root, before);
+    root.classList.add('is-dragging');
+    draggedWindow.classList.add('is-dragging-window');
+    animateReflow(root, before);
   }
   if (!draggedWindow) return;
   const root = dragSlot?.parentElement;
@@ -422,12 +461,36 @@ function endDrag(event) {
   }
   draggedWindow = null; movingWindow = null; pointerOrigin = null; dragSlot = null;
 }
+function resizeByKeyboard(event) {
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+  const card = event.currentTarget.closest('.workspace-window'), root = card?.closest('.workspace-grid');
+  if (!card || !root) return;
+  const edge = event.currentTarget.dataset.resizeEdge;
+  const horizontal = event.key === 'ArrowLeft' ? -32 : event.key === 'ArrowRight' ? 32 : 0;
+  const vertical = event.key === 'ArrowUp' ? -32 : event.key === 'ArrowDown' ? 32 : 0;
+  if ((horizontal && !/[ew]/.test(edge)) || (vertical && !/[ns]/.test(edge)) || (!horizontal && !vertical)) return;
+  event.preventDefault();
+  const rect = card.getBoundingClientRect(), columns = Number(card.dataset.windowColumns) || defaultColumns(card);
+  const gap = Number.parseFloat(getComputedStyle(root).columnGap) || 0;
+  const gridColumns = getComputedStyle(root).gridTemplateColumns.split(' ').length || 12;
+  resizeState = {
+    card, root, readout: card.querySelector('.workspace-size-readout'), edge, id: -1,
+    x: 0, y: 0, width: rect.width, height: rect.height, columns, gridColumns,
+    responsive: innerWidth <= 860, columnWidth: (root.clientWidth - gap * (gridColumns - 1)) / gridColumns + gap,
+    freeX: Number(card.dataset.freeX) || 0, freeY: Number(card.dataset.freeY) || 0,
+  };
+  card.classList.add('is-resizing-window'); resizeState.readout?.setAttribute('aria-hidden', 'false');
+  root.classList.add('is-resizing');
+  resizeMove({ pointerId: -1, clientX: horizontal, clientY: vertical, shiftKey: event.shiftKey });
+  endResize();
+}
 function cancelWorkspaceGesture() {
   if (movingWindow || draggedWindow) endDrag();
   if (resizeState) endResize();
 }
 function hideWindow(card) {
-  card.classList.remove('is-minimized-window'); updateMinimizeControl(card, false); card.classList.add('is-hidden-window'); contextMenu.classList.add('hidden'); saveWorkspace();
+  card.classList.remove('is-minimized-window'); updateMinimizeControl(card, false); card.classList.add('is-hidden-window'); contextMenu.classList.add('hidden');
+  saveWorkspace();
 }
 function updateMinimizeControl(card, minimized) {
   const button = card.querySelector('.workspace-minimize');
@@ -513,6 +576,8 @@ function setPerformanceMode(enabled) {
 }
 
 setupRoots();
+syncWorkspaceWindowbarOffsets();
+window.addEventListener('resize', syncWorkspaceWindowbarOffsets);
 try { setTheme(localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'); setPerformanceMode(localStorage.getItem(PERFORMANCE_KEY) === 'reduced'); } catch { setTheme('dark'); setPerformanceMode(false); }
 prefsButton?.addEventListener('click', () => { renderWindowSettings(); preferenceDialog.showModal(); });
 renderWorkspacePresets();
@@ -531,8 +596,8 @@ preferenceDialog.querySelector('.reset-layout').addEventListener('click', () => 
       node.classList.toggle('is-hidden-window', (defaultHidden.get(root.dataset.workspaceGrid) || []).includes(node.dataset.windowId));
       node.classList.remove('is-minimized-window');
       updateMinimizeControl(node, false);
-      node.classList.remove('is-resized-window'); node.removeAttribute('data-window-columns'); node.removeAttribute('data-window-height');
-      node.style.removeProperty('--window-columns'); node.style.removeProperty('--window-height');
+      node.classList.remove('is-resized-window'); node.removeAttribute('data-window-columns'); node.removeAttribute('data-window-width'); node.removeAttribute('data-window-height');
+      node.style.removeProperty('--window-columns'); node.style.removeProperty('--window-width'); node.style.removeProperty('--window-height');
       clearFreePosition(node);
     }
   }

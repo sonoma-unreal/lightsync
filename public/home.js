@@ -8,7 +8,8 @@ const themeToggle = document.querySelector('#theme-toggle');
 const stage = document.querySelector('.home-stage');
 const stageCells = [...stage.querySelectorAll('.stage-grid span')];
 const featurePoints = [...document.querySelectorAll('.hero-point[data-effect]')];
-const themeKey = 'crowdsync.home.theme';
+const themeKey = 'crowdsync.controller.theme.v1';
+const legacyThemeKey = 'crowdsync.home.theme';
 const STAGE_COLUMNS = 9;
 const STAGE_ROWS = 9;
 const unavailableCodeMessage = 'That code is unavailable. Check with your host or scan their QR code if available.';
@@ -110,7 +111,7 @@ function setTheme(theme) {
 }
 
 let savedTheme = 'dark';
-try { savedTheme = localStorage.getItem(themeKey) || 'dark'; } catch {}
+try { savedTheme = localStorage.getItem(themeKey) || localStorage.getItem(legacyThemeKey) || 'dark'; } catch {}
 setTheme(savedTheme);
 themeToggle.addEventListener('click', () => setTheme(document.body.dataset.theme === 'dark' ? 'light' : 'dark'));
 

@@ -7,9 +7,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&amp;family=Geist+Mono:wght@100..900&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/styles.css?v=workspace-header-flush-2">
+  <script src="/assets/host-intro-bootstrap.js?v=host-intro-1"></script>
+  <link rel="stylesheet" href="/assets/styles.css?v=workspace-snap-glass-2">
 </head>
 <body class="operator-page">
+  <div id="host-login-intro" class="host-login-intro" aria-hidden="true"><span class="host-login-intro-scale"><span id="host-login-intro-logo" class="host-login-intro-logo">Ls</span></span></div>
   <header class="topbar operator-topbar">
     <a class="brand" href="/"><img class="brand-icon" src="/favicon.svg" alt=""><span>Light<span class="brand-light">Sync</span></span></a>
     <nav id="desk-steps" class="desk-steps hidden" aria-label="Show tabs">
@@ -24,6 +26,7 @@
   </header>
   <main class="operator-shell">
     <div id="host-auth-guard" class="host-auth-guard" role="status"><p id="host-auth-error">Checking your LightSync account…</p><a id="host-auth-login" class="button button-quiet hidden" href="/login">Go to sign in</a></div>
+    <div id="local-ui-preview-banner" class="local-ui-preview-banner hidden" role="status"><strong>LOCAL UI PREVIEW</strong><span>Mock data only. Controls will not affect a room.</span><a href="/login">Exit preview</a></div>
     <section id="setup" class="setup-card hidden">
       <div class="setup-story">
         <div class="eyebrow">LIGHTSYNC <span aria-hidden="true">/</span> HOST CONTROL</div>
@@ -63,7 +66,7 @@
             <div class="join-checklist"><div><span>01</span><p><strong>Display the join code</strong><small>Guests scan the QR or enter the six digit code.</small></p></div><div><span>02</span><p><strong>Run the sync check</strong><small>Each phone aligns to the beep and confirms when ready.</small></p></div><div><span>03</span><p><strong>Move to show setup</strong><small>Start is enabled after the sync check is complete.</small></p></div></div>
             <button class="button button-secondary step-next" type="button" data-go-step="show">Continue to show setup <span aria-hidden="true">→</span></button>
           </section>
-          <aside class="card join-card"><div class="eyebrow">JOIN THIS SHOW</div><h2>One room code</h2><p class="muted">Scan to open the join page, or share the six digit code.</p><div id="room-code" class="room-code">000000</div><img id="qr" class="qr-image" alt="QR code for joining this show"><a id="join-link" class="join-link" target="_blank" rel="noopener"></a><button id="copy-link" class="button button-secondary copy-button">Copy join link</button></aside>
+          <aside class="card join-card"><div class="eyebrow">JOIN THIS SHOW</div><h2>One room code</h2><p class="muted">Scan to open the join page, or share the six digit code.</p><div id="room-code" class="room-code">000000</div><img id="qr" class="qr-image" alt="QR code for joining this show"><a id="join-link" class="join-link" target="_blank" rel="noopener"></a><button id="copy-link" class="button button-secondary copy-button">Copy join link</button><div class="qr-actions"><button id="download-qr-svg" class="button button-secondary" type="button">Save QR as SVG</button><button id="print-qr" class="button button-secondary" type="button">Print QR</button></div></aside>
         </div>
       </section>
 
