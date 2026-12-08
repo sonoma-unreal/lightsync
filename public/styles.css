@@ -944,3 +944,17 @@ body.operator-page :is(input:not([type=color]):not([type=range]):not([type=check
 .controller-preferences-dialog [data-theme-choice][aria-pressed="true"]{border-color:var(--desk-action);box-shadow:0 0 0 2px color-mix(in srgb,var(--desk-action) 22%,transparent)}
 @media(max-width:860px){.operator-page .custom-effect-step-form{grid-template-columns:repeat(2,minmax(0,1fr))}.operator-page .custom-effect-step-form>button{grid-column:1/-1}}
 @media(max-width:720px){.operator-page .custom-effect-step{grid-template-columns:30px minmax(0,1fr)}.operator-page .custom-effect-step-controls{grid-column:2;grid-template-columns:repeat(2,minmax(0,1fr))}.operator-page .custom-effect-step-actions{grid-column:2}.operator-page .workspace-grid [data-resize-edge="e"],.operator-page .workspace-grid [data-resize-edge="w"]{top:38px}}
+/* The join card becomes a two-column layout on narrow screens. Keep injected window chrome in its own full-width row. */
+@media(max-width:860px){
+  .operator-page .join-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,.7fr);align-items:start;column-gap:12px;row-gap:8px}
+  .operator-page .join-card>.workspace-windowbar{grid-column:1/-1;grid-row:1;position:relative!important;top:auto!important;width:auto;margin:0 0 8px;padding:0 0 8px}
+  .operator-page .join-card>.eyebrow{grid-column:1;grid-row:2}
+  .operator-page .join-card>h2{grid-column:1;grid-row:3}
+  .operator-page .join-card>.muted{grid-column:1;grid-row:4}
+  .operator-page .join-card>.room-code{grid-column:1;grid-row:5}
+  .operator-page .join-card>.qr-image{grid-column:2;grid-row:2/6;width:100%;height:auto;aspect-ratio:1;margin:0;align-self:start}
+  .operator-page .join-card>.join-link{grid-column:1/-1;grid-row:6}
+  .operator-page .join-card>.copy-button{grid-column:1/-1;grid-row:7;margin-top:2px}
+  .operator-page .join-card>.qr-actions{grid-column:1/-1;grid-row:8}
+}
+@media(max-width:450px){.operator-page .join-card{grid-template-columns:minmax(0,1fr) 112px}.operator-page .join-card>.qr-image{width:112px;height:112px}}
