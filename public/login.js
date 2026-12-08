@@ -1,4 +1,5 @@
 import { createLightSyncAuthClient } from './managed-auth.js';
+import { readVerifiedAuth, verifyEmailOtp } from './auth-session.js';
 import { lucide } from './lucide.js';
 
 const $=(selector)=>document.querySelector(selector);
@@ -44,20 +45,27 @@ async function requireAuthClient(){
   authClient=createLightSyncAuthClient(config.authUrl);
   return authClient;
 }
-async function redirectIfSignedIn(){
+function showSignInPrompt(emailVerified){
+  $('#verify-email-form').classList.add('hidden');
+  $('#auth-options').classList.remove('hidden');
+  setAuthMode('signin');
+  $('#auth-message').textContent=emailVerified?'Your email is verified. Sign in to continue.':'We could not confirm your sign-in. Please sign in again.';
+}
+async function redirectIfSignedIn({promptSignIn=false,emailVerified=false}={}){
   const client=await requireAuthClient();
-  const result=await client.getSession();
-  if(result.error)throw result.error;
-  const user=result.data?.user||result.data?.session?.user;
-  if(!result.data?.session||!user)return false;
-  if(user.emailVerified!==true){showVerification(user.email||'');return false}
-  const tokenResult=await client.token();
-  if(tokenResult.error)throw tokenResult.error;
-  if(typeof tokenResult.data?.token!=='string'||!tokenResult.data.token)throw new Error('Your sign-in expired. Sign in again.');
-  const response=await fetch('/api/auth/me',{headers:{Authorization:`Bearer ${tokenResult.data.token}`},cache:'no-store'});
+  const auth=await readVerifiedAuth(client);
+  if(auth.status==='unverified'){showVerification(auth.user.email||'');return false}
+  if(auth.status!=='authenticated'){
+    if(promptSignIn)showSignInPrompt(emailVerified);
+    return false;
+  }
+  const response=await fetch('/api/auth/me',{headers:{Authorization:`Bearer ${auth.token}`},cache:'no-store'});
   if(!response.ok)throw new Error('Could not confirm your LightSync account.');
   const account=await response.json();
-  if(!account.user)throw new Error('Could not confirm your LightSync account.');
+  if(!account.user){
+    if(promptSignIn)showSignInPrompt(emailVerified);
+    return false;
+  }
   location.replace('/host');
   return true;
 }
@@ -92,8 +100,11 @@ async function submitAccountAuth(event){
       $('#email-verification-code').focus();
       return;
     }
-    const redirected=await redirectIfSignedIn();
-    if(!redirected&&authMode==='signup')message.textContent='Your account is ready. Sign in to continue.';
+    const redirected=await redirectIfSignedIn({promptSignIn:true});
+    if(!redirected&&authMode==='signup'){
+      setAuthMode('signin');
+      message.textContent='Your account is ready. Sign in to continue.';
+    }
   }catch(error){
     message.textContent=authFailureMessage(error,'Could not complete sign-in. Check your details and try again.');
   }finally{
@@ -107,12 +118,11 @@ async function submitEmailVerification(event){
   message.textContent='Verifying your email…';
   try{
     const client=await requireAuthClient();
-    const result=await client.emailOtp.verifyEmail({email,otp});
-    if(result.error)throw result.error;
+    await verifyEmailOtp(client,email,otp);
     $('#verify-email-form').classList.add('hidden');
     $('#auth-options').classList.remove('hidden');
-    const redirected=await redirectIfSignedIn();
-    if(!redirected)message.textContent='Your email is verified. Sign in to continue.';
+    setAuthMode('signin');
+    await redirectIfSignedIn({promptSignIn:true,emailVerified:true});
   }catch(error){
     message.textContent=authFailureMessage(error,'That verification code could not be accepted. Check it and try again.');
   }finally{
