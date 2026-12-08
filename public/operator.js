@@ -12,7 +12,7 @@ const localUiPreview=['localhost','127.0.0.1','::1'].includes(location.hostname)
 let hostLoginIntroTimer=null;
 function finishHostLoginIntro(){
   clearTimeout(hostLoginIntroTimer);hostLoginIntroTimer=null;
-  document.documentElement.classList.remove('host-login-intro-pending','host-login-intro-active');
+  document.documentElement.classList.remove('host-login-intro-pending','host-login-intro-auto-check','host-login-intro-active');
   $('#host-login-intro')?.classList.remove('is-exiting');
   const topbar=$('.operator-topbar'),shell=$('.operator-shell');
   if(topbar)topbar.inert=false;
@@ -22,6 +22,7 @@ function startHostLoginIntro(){
   const root=document.documentElement,intro=$('#host-login-intro'),logo=$('#host-login-intro-logo');
   if(!root.classList.contains('host-login-intro-pending')||!intro||!logo)return;
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){finishHostLoginIntro();return}
+  root.classList.remove('host-login-intro-pending','host-login-intro-auto-check');
   root.classList.add('host-login-intro-active');
   const topbar=$('.operator-topbar'),shell=$('.operator-shell');
   if(topbar)topbar.inert=true;
@@ -76,6 +77,7 @@ async function refreshAccount(){
     authClient??=createLightSyncAuthClient(config.authUrl);
     const auth=await readVerifiedAuth(authClient);
     if(auth.status!=='authenticated'){finishHostLoginIntro();location.replace('/login');return false}
+    if(document.documentElement.classList.contains('host-login-intro-auto-check'))startHostLoginIntro();
     const response=await fetch('/api/auth/me',{headers:{Authorization:`Bearer ${auth.token}`},cache:'no-store'});
     if(response.status===401){finishHostLoginIntro();location.replace('/login');return false}
     if(!response.ok)throw new Error('Could not confirm your LightSync account.');
