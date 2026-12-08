@@ -4,8 +4,8 @@ services:
     runtime: node
     plan: free
     region: oregon
-    buildCommand: npm ci
-    startCommand: npm start
+    buildCommand: npm ci && npm run build
+    startCommand: node src/server.js
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
@@ -19,3 +19,7 @@ services:
           envVarKey: RENDER_EXTERNAL_URL
       - key: SESSION_SECRET
         generateValue: true
+      - key: NEON_AUTH_BASE_URL
+        sync: false
+      - key: NEON_AUTH_JWKS_URL
+        sync: false

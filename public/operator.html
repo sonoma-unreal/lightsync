@@ -18,12 +18,13 @@
       <button class="desk-step" type="button" data-step="live" aria-pressed="false">Live</button>
     </nav>
     <div id="account-controls" class="host-account hidden"><span id="account-label"></span><button id="sign-out" class="button button-quiet" type="button">Sign out</button></div>
-    <span id="connection" class="connection">READY</span>
-    <button id="controller-preferences" class="button button-quiet controller-preferences" type="button" aria-label="Controller preferences" aria-haspopup="dialog" title="Controller preferences"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <span id="connection" class="connection hidden">READY</span>
+    <button id="controller-preferences" class="button button-quiet controller-preferences hidden" type="button" aria-label="Controller preferences" aria-haspopup="dialog" title="Controller preferences"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg></button>
     <button id="blackout" class="button blackout-top hidden" type="button">BLACKOUT</button>
   </header>
   <main class="operator-shell">
-    <section id="setup" class="setup-card">
+    <div id="host-auth-guard" class="host-auth-guard" role="status"><p id="host-auth-error">Checking your LightSync account…</p><a id="host-auth-login" class="button button-quiet hidden" href="/login">Go to sign in</a></div>
+    <section id="setup" class="setup-card hidden">
       <div class="setup-story">
         <div class="eyebrow">LIGHTSYNC <span aria-hidden="true">/</span> HOST CONTROL</div>
         <h1>Bring the room<br><em>into sync.</em></h1>
@@ -35,12 +36,7 @@
         </div>
       </div>
       <div class="setup-entry">
-        <div class="setup-entry-heading"><div class="eyebrow">HOST ACCESS</div><h2 id="setup-title">Start a show</h2></div>
-        <div id="host-auth" class="host-auth">
-          <p id="auth-message">Sign in or create an account with Google to host a show.</p>
-          <a id="google-sign-in" class="button button-primary button-large" href="/auth/google"><img class="google-mark" src="/assets/google-g-logo.png" alt="" aria-hidden="true"><span>Continue with Google</span><span class="google-arrow" aria-hidden="true">→</span></a>
-          <small>Google shares your verified email and profile name to create your host account. By continuing, you agree to the <a href="/terms">Terms of Use</a> and acknowledge the <a href="/privacy">Privacy Policy</a>.</small>
-        </div>
+        <div class="setup-entry-heading"><div class="eyebrow">SHOW SETUP</div><h2 id="setup-title">Start a show</h2></div>
         <section id="saved-show-library" class="saved-show-library hidden" aria-labelledby="saved-show-title">
           <div class="saved-show-library-heading"><div><div class="eyebrow">YOUR LIGHTSYNC LIBRARY</div><h3 id="saved-show-title">Saved shows</h3></div><span id="saved-show-count" class="saved-show-count">0 SHOWS</span></div>
           <p id="saved-show-storage" class="saved-show-storage hidden" role="status"></p>

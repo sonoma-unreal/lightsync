@@ -3,11 +3,35 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import net from 'node:net';
+import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { WebSocket } from 'ws';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 
-const TEST_SESSION_SECRET = 'integration-test-session-secret-0123456789';
-process.env.SESSION_SECRET = TEST_SESSION_SECRET;
+const { privateKey, publicKey } = await generateKeyPair('EdDSA');
+const publicJwk = { ...await exportJWK(publicKey), kid: 'lightsync-test-key', use: 'sig', alg: 'EdDSA' };
+const authRequests = [];
+const authServer = createServer((request, response) => {
+  if (request.url === '/db/.well-known/jwks.json') {
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ keys: [publicJwk] }));
+    return;
+  }
+  authRequests.push({ method: request.method, url: request.url, origin: request.headers.origin });
+  request.resume();
+  response.writeHead(200, {
+    'content-type': 'application/json',
+    'set-cookie': ['lightsync-test-session=managed; Path=/; HttpOnly; SameSite=Lax'],
+  });
+  response.end(JSON.stringify({ data: { ok: true } }));
+});
+authServer.listen(0, '127.0.0.1');
+await once(authServer, 'listening');
+const authAddress = authServer.address();
+const authBase = `http://127.0.0.1:${authAddress.port}/db`;
+process.env.NEON_AUTH_BASE_URL = authBase;
+process.env.NEON_AUTH_JWKS_URL = `${authBase}/.well-known/jwks.json`;
+test.after(() => new Promise((resolve) => authServer.close(resolve)));
 
 async function freePort() {
   const server = net.createServer(); server.listen(0, '127.0.0.1'); await once(server, 'listening');
@@ -22,38 +46,50 @@ async function waitForServer(base, child) {
   }
   throw new Error('server did not become ready');
 }
-function accountCookie(secret = TEST_SESSION_SECRET, sub = 'test-google-subject') {
-  const body = Buffer.from(JSON.stringify({ role:'account', sub, email:`${sub}@example.test`, name:'Test Host', exp:Date.now()+60_000 })).toString('base64url');
-  const signature = crypto.createHmac('sha256', secret).update(body).digest('base64url');
-  return `lightsync_account=${body}.${signature}`;
+async function accountToken(sub = 'test-managed-subject', { emailVerified = true } = {}) {
+  const issuer = new URL(authBase).origin;
+  return new SignJWT({ email: `${sub}@example.test`, emailVerified, name: 'Test Host' })
+    .setProtectedHeader({ alg: 'EdDSA', kid: publicJwk.kid })
+    .setSubject(sub)
+    .setIssuer(issuer)
+    .setAudience(issuer)
+    .setIssuedAt()
+    .setExpirationTime('5m')
+    .sign(privateKey);
 }
-async function create(base, name, secret = TEST_SESSION_SECRET, origin = base) {
-  const res = await fetch(`${base}/api/rooms`, { method:'POST', headers:{'content-type':'application/json',Origin:origin,Cookie:accountCookie(secret)}, body:JSON.stringify({name}) });
+async function create(base, name, sub = 'test-managed-subject', origin = base) {
+  const token = await accountToken(sub);
+  const res = await fetch(`${base}/api/rooms`, { method:'POST', headers:{'content-type':'application/json',Origin:origin,Authorization:`Bearer ${token}`}, body:JSON.stringify({name}) });
   const data = await res.json(); assert.equal(res.status, 200); return data;
 }
 
-test('Google account is required to create a room and sign-in is configurable', async (t) => {
+test('Managed Auth protects room creation and proxies same-origin auth requests', async (t) => {
   const port=await freePort(),base=`http://127.0.0.1:${port}`;
   const child=spawn(process.execPath,['src/server.js'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),PUBLIC_BASE_URL:base,NODE_ENV:'test',GOOGLE_CLIENT_ID:'',GOOGLE_CLIENT_SECRET:'',GOOGLE_CALLBACK_URL:''},stdio:'ignore'});
   t.after(()=>child.kill());await waitForServer(base,child);
-  const me=await fetch(`${base}/api/auth/me`);assert.deepEqual(await me.json(),{enabled:false,user:null});
-  assert.equal((await fetch(`${base}/auth/google`,{redirect:'manual'})).status,503);
+  const config=await (await fetch(`${base}/api/auth/config`)).json();assert.deepEqual(config,{enabled:true,authUrl:`${base}/api/auth`});
+  const me=await fetch(`${base}/api/auth/me`);assert.deepEqual(await me.json(),{enabled:true,user:null,legacyMigrationRequired:false});
   const anonymous=await fetch(`${base}/api/rooms`,{method:'POST',headers:{'content-type':'application/json',Origin:base},body:JSON.stringify({name:'No account'})});assert.equal(anonymous.status,401);
-  const wrongOrigin=await fetch(`${base}/api/rooms`,{method:'POST',headers:{'content-type':'application/json',Origin:'https://attacker.example',Cookie:accountCookie()},body:JSON.stringify({name:'Cross origin'})});assert.equal(wrongOrigin.status,403);
-  const authenticated=await fetch(`${base}/api/auth/me`,{headers:{Cookie:accountCookie()}});assert.deepEqual(await authenticated.json(),{enabled:false,user:null});
+  const unverifiedToken=await accountToken('unverified-account',{emailVerified:false});
+  const unverified=await fetch(`${base}/api/rooms`,{method:'POST',headers:{'content-type':'application/json',Origin:base,Authorization:`Bearer ${unverifiedToken}`},body:JSON.stringify({name:'Unverified account'})});assert.equal(unverified.status,401);
+  const missingOrigin=await fetch(`${base}/api/auth/sign-up/email`,{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(missingOrigin.status,403);
+  const wrongOrigin=await fetch(`${base}/api/auth/sign-up/email`,{method:'POST',headers:{'content-type':'application/json',Origin:'https://attacker.example'},body:'{}'});assert.equal(wrongOrigin.status,403);
+  const proxied=await fetch(`${base}/api/auth/sign-up/email`,{method:'POST',headers:{'content-type':'application/json',Origin:base},body:JSON.stringify({email:'host@example.test'})});
+  assert.equal(proxied.status,200);assert.match(proxied.headers.get('set-cookie'),/HttpOnly/);assert.deepEqual(await proxied.json(),{data:{ok:true}});
+  assert.deepEqual(authRequests.at(-1),{method:'POST',url:'/db/sign-up/email',origin:base});
 });
 
 test('saved shows are isolated by account and reopen with the saved safe configuration', async (t) => {
-  const port=await freePort(),base=`http://127.0.0.1:${port}`,cookie=accountCookie();
+  const port=await freePort(),base=`http://127.0.0.1:${port}`,token=await accountToken();
   const child=spawn(process.execPath,['src/server.js'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),PUBLIC_BASE_URL:base,DATABASE_URL:'',NODE_ENV:'test'},stdio:'ignore'});
   t.after(()=>child.kill());await waitForServer(base,child);
   const created=await create(base,'Friday lights');assert.equal(created.room.torchEnabled,true,'guest effects are enabled by default for a new show');assert.equal(created.room.effect,'solid');assert.equal(created.room.rate,0);
-  const headers={Cookie:cookie,Origin:base,'Content-Type':'application/json'};
-  const mutationHeaders={Cookie:cookie,Origin:base};
+  const headers={Authorization:`Bearer ${token}`,Origin:base,'Content-Type':'application/json'};
+  const mutationHeaders={Authorization:`Bearer ${token}`,Origin:base};
   const libraryResponse=await fetch(`${base}/api/account/shows`,{headers});assert.equal(libraryResponse.status,200);
   const library=await libraryResponse.json();assert.equal(library.persistence,'temporary');assert.equal(library.shows.length,1);
   const saved=library.shows[0];assert.equal(saved.name,'Friday lights');assert.equal(saved.activeRoom.code,created.room.id);
-  const otherHeaders={Cookie:accountCookie(TEST_SESSION_SECRET,'another-account'),Origin:base};
+  const otherHeaders={Authorization:`Bearer ${await accountToken('another-account')}`,Origin:base};
   const wrongContinue=await fetch(`${base}/api/account/shows/${saved.id}/continue`,{method:'POST',headers:otherHeaders});assert.equal(wrongContinue.status,404,await wrongContinue.text());
   const wrongDelete=await fetch(`${base}/api/account/shows/${saved.id}`,{method:'DELETE',headers:otherHeaders});assert.equal(wrongDelete.status,404,await wrongDelete.text());
   const changed=await fetch(`${base}/api/operator/command`,{method:'POST',headers:{Authorization:`Bearer ${created.token}`,'Content-Type':'application/json'},body:JSON.stringify({command:'screen-colors',commandId:1,screenColor:'#6f54e8',accentColor:'#28d7bf'})});
@@ -66,30 +102,6 @@ test('saved shows are isolated by account and reopen with the saved safe configu
   assert.equal((await fetch(`${base}/api/rooms/${reopened.room.id}`)).status,200,'deleting a saved setup does not close its active room');
 });
 
-test('long-lived account cookies renew and sign-out revokes the server session', async (t) => {
-  const port=await freePort(),base=`http://127.0.0.1:${port}`;
-  const child=spawn(process.execPath,['src/server.js'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),PUBLIC_BASE_URL:base,DATABASE_URL:'',GOOGLE_CLIENT_ID:'lightsync-test.apps.googleusercontent.com',GOOGLE_CLIENT_SECRET:'test-client-secret',GOOGLE_CALLBACK_URL:'',NODE_ENV:'development'},stdio:'ignore'});
-  t.after(()=>child.kill());await waitForServer(base,child);
-  const legacy=await fetch(`${base}/api/auth/me`,{headers:{Cookie:accountCookie()}});assert.equal(legacy.status,200);
-  const signedIn=await legacy.json();assert.equal(signedIn.user.firstName,'Test');
-  const sessionCookie=legacy.headers.get('set-cookie');assert.match(sessionCookie,/Max-Age=315360000/);assert.match(sessionCookie,/HttpOnly/);
-  const cookiePair=sessionCookie.split(';',1)[0];
-  const stillSignedIn=await fetch(`${base}/api/auth/me`,{headers:{Cookie:cookiePair}});assert.equal((await stillSignedIn.json()).user.email,'test-google-subject@example.test');
-  const logout=await fetch(`${base}/auth/logout`,{method:'POST',headers:{Origin:base,Cookie:cookiePair}});assert.equal(logout.status,204);
-  const signedOut=await fetch(`${base}/api/auth/me`,{headers:{Cookie:cookiePair}});assert.equal((await signedOut.json()).user,null);
-});
-
-test('Google OAuth start uses state, nonce, and PKCE with the configured Lightsync callback', async (t) => {
-  const port=await freePort(),base=`http://127.0.0.1:${port}`,callback=`${base}/auth/google/callback`;
-  const child=spawn(process.execPath,['src/server.js'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),PUBLIC_BASE_URL:base,GOOGLE_CLIENT_ID:'lightsync-test.apps.googleusercontent.com',GOOGLE_CLIENT_SECRET:'test-client-secret',GOOGLE_CALLBACK_URL:callback,NODE_ENV:'test'},stdio:'ignore'});
-  t.after(()=>child.kill());await waitForServer(base,child);
-  const start=await fetch(`${base}/auth/google`,{redirect:'manual'});assert.equal(start.status,302);
-  const authorization=new URL(start.headers.get('location'));assert.equal(authorization.origin,'https://accounts.google.com');assert.equal(authorization.searchParams.get('client_id'),'lightsync-test.apps.googleusercontent.com');
-  assert.equal(authorization.searchParams.get('redirect_uri'),callback);assert.equal(authorization.searchParams.get('response_type'),'code');assert.equal(authorization.searchParams.get('code_challenge_method'),'S256');assert.ok(authorization.searchParams.get('code_challenge'));assert.ok(authorization.searchParams.get('nonce'));assert.ok(authorization.searchParams.get('state'));
-  assert.deepEqual(new Set(authorization.searchParams.get('scope').split(' ')),new Set(['openid','email','profile']));
-  assert.match(start.headers.get('set-cookie'),/HttpOnly/);assert.match(start.headers.get('set-cookie'),/SameSite=Lax/);
-  const invalid=await fetch(`${base}/auth/google/callback?error=access_denied`,{redirect:'manual'});assert.equal(invalid.status,302);assert.equal(invalid.headers.get('location'),'/host?auth=error');
-});
 function connect(base, role, room, token, extra = {}) {
   const ws = new WebSocket(base.replace('http','ws') + '/ws', { headers: { Origin: base } });
   ws.__messages=[];ws.__waiters=[];ws.__closed=false;ws.on('close',code=>{ws.__closed=true;ws.__closeCode=code});
@@ -114,14 +126,15 @@ test('HTTP and WebSocket room lifecycle, timing, reconnect, and authorization', 
   await waitForServer(base,child);
   const health=await (await fetch(`${base}/health`)).json(); assert.equal(health.ok,true);assert.ok(health.process.rssBytes>0);assert.ok(Number.isFinite(health.process.eventLoopDelayMeanMs));
   const securityHeaders=await fetch(base);assert.equal(securityHeaders.headers.get('x-content-type-options'),'nosniff');assert.equal(securityHeaders.headers.get('x-frame-options'),'DENY');assert.equal(securityHeaders.headers.get('cross-origin-opener-policy'),'same-origin');assert.equal(securityHeaders.headers.get('cache-control'),'no-store');assert.match(securityHeaders.headers.get('content-security-policy'),/frame-ancestors 'none'/);assert.match(securityHeaders.headers.get('content-security-policy'),/style-src 'self' https:\/\/fonts\.googleapis\.com/);assert.match(securityHeaders.headers.get('content-security-policy'),/font-src 'self' https:\/\/fonts\.gstatic\.com/);assert.doesNotMatch(securityHeaders.headers.get('content-security-policy'),/unsafe-inline/);assert.equal(securityHeaders.headers.get('access-control-allow-origin'),null);
-  const home=await fetch(base);assert.equal(home.status,200);const homeHtml=await home.text();assert.match(homeHtml,/home-hero/);assert.match(homeHtml,/Host a show/);assert.match(homeHtml,/Six-digit show code/);assert.match(homeHtml,/theme-toggle/);assert.match(homeHtml,/How it works/);
-  const hostPage=await fetch(`${base}/host`);assert.equal(hostPage.status,200);const hostHtml=await hostPage.text();assert.match(hostHtml,/Start sync test/);assert.match(hostHtml,/type="module" src="\/assets\/operator\.js(?:\?[^\"]*)?"/);assert.doesNotMatch(hostHtml,/fancam/i);
-  const reconnectModule=await fetch(`${base}/assets/operator-connection.js`);assert.equal(reconnectModule.status,200);assert.match(reconnectModule.headers.get('content-type'),/javascript/);assert.match(await reconnectModule.text(),/classifyOperatorDisconnect/);
+  const home=await fetch(base);assert.equal(home.status,200);const homeHtml=await home.text();assert.match(homeHtml,/home-hero/);assert.match(homeHtml,/Host a show/);assert.match(homeHtml,/href="\/login"/);assert.match(homeHtml,/Six-digit show code/);assert.match(homeHtml,/theme-toggle/);assert.match(homeHtml,/How it works/);
+  const loginPage=await fetch(`${base}/login`);assert.equal(loginPage.status,200);assert.equal(loginPage.headers.get('cache-control'),'no-store');const loginHtml=await loginPage.text();assert.match(loginHtml,/type="module" src="\/assets\/login\.js(?:\?[^\"]*)?"/);assert.match(loginHtml,/Sign in to LightSync/);assert.match(loginHtml,/Sign in with email/);assert.match(loginHtml,/New to LightSync\? Create an account/);assert.match(loginHtml,/Other Options/);assert.match(loginHtml,/id="account-auth-form"/);assert.match(loginHtml,/type="email"/);assert.match(loginHtml,/type="password"/);assert.match(loginHtml,/id="verify-email-form"/);assert.match(loginHtml,/id="google-icon"/);assert.doesNotMatch(loginHtml,/google-g-logo\.png/);assert.match(loginHtml,/Continue with Google/);assert.match(loginHtml,/href="\/host"/);
+  const hostPage=await fetch(`${base}/host`);assert.equal(hostPage.status,200);const hostHtml=await hostPage.text();assert.match(hostHtml,/Start sync test/);assert.match(hostHtml,/type="module" src="\/assets\/operator\.js(?:\?[^\"]*)?"/);assert.match(hostHtml,/id="host-auth-guard"/);assert.doesNotMatch(hostHtml,/id="account-auth-form"/);assert.doesNotMatch(hostHtml,/id="verify-email-form"/);assert.doesNotMatch(hostHtml,/Continue with Google/);assert.doesNotMatch(hostHtml,/fancam/i);
+  const reconnectModule=await fetch(`${base}/assets/operator-connection.js`);assert.equal(reconnectModule.status,200);assert.match(reconnectModule.headers.get('content-type'),/javascript/);assert.match(await reconnectModule.text(),/classifyOperatorDisconnect/);const lucideModule=await fetch(`${base}/assets/lucide.js`);assert.equal(lucideModule.status,200);assert.match(await lucideModule.text(),/globe:/);
   const safetyModule=await fetch(`${base}/assets/safety.js`);assert.equal(safetyModule.status,200);assert.match(await safetyModule.text(),/export function sampleTorch/);
-  const homeModule=await fetch(`${base}/assets/home.js`);assert.equal(homeModule.status,200);assert.match(await homeModule.text(),/setTheme/);
+  const homeModule=await fetch(`${base}/assets/home.js`);assert.equal(homeModule.status,200);assert.match(await homeModule.text(),/setTheme/);const loginModule=await fetch(`${base}/assets/login.js`);assert.equal(loginModule.status,200);assert.match(await loginModule.text(),/signIn\.email/);
   const styles=await fetch(`${base}/assets/styles.css`);assert.equal(styles.status,200);const stylesText=await styles.text();assert.match(stylesText,/operator-page\[data-ambient=running\]/);assert.match(stylesText,/home-page\[data-theme=light\]/);assert.match(stylesText,/home-primary-action[^}]*border-radius:0/);
   const icon=await fetch(`${base}/favicon.svg`);assert.equal(icon.status,200);assert.match(icon.headers.get('content-type'),/image\/svg\+xml/);for(const asset of ['keyframe-editor.js','lucide.js'])assert.equal((await fetch(`${base}/assets/${asset}`)).status,200);
-  for(const path of ['/.git/config','/.env','/src/server.js','/assets/server.js','/assets/operator.js.map'])assert.equal((await fetch(`${base}${path}`)).status,404);
+  for(const path of ['/.git/config','/.env','/src/server.js','/assets/server.js','/assets/operator.js.map','/assets/google-g-logo.png'])assert.equal((await fetch(`${base}${path}`)).status,404);
   const roomA=await create(base,'Pep rally'),roomB=await create(base,'Senior night');
   assert.match(roomA.room.id,/^\d{6}$/);assert.match(roomA.url,/\/join\/\d{6}$/);assert.match(roomA.qr,/^data:image\/png;base64,/);
   const joinPage=await fetch(roomA.url);assert.equal(joinPage.status,200);const joinHtml=await joinPage.text();assert.match(joinHtml,/Photosensitivity notice/);assert.doesNotMatch(joinHtml,/fancam/i);
@@ -239,7 +252,7 @@ test('controller lease pauses the running show and turns output off', async (t) 
 
 test('production security headers and health diagnostics are constrained', async (t) => {
   const port=await freePort(),base=`http://127.0.0.1:${port}`;
-  const child=spawn(process.execPath,['src/server.js'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),PUBLIC_BASE_URL:'https://lightsync.example',SESSION_SECRET:'test-secret-for-production-config-1234567890',NODE_ENV:'production'},stdio:'ignore'});
+  const child=spawn(process.execPath,['src/server.js'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),PUBLIC_BASE_URL:'https://lightsync.example',NEON_AUTH_BASE_URL:'https://auth.example.test/db',NEON_AUTH_JWKS_URL:'https://auth.example.test/db/.well-known/jwks.json',SESSION_SECRET:'test-secret-for-production-config-1234567890',NODE_ENV:'production'},stdio:'ignore'});
   t.after(()=>child.kill());await waitForServer(base,child);
   const response=await fetch(`${base}/health`),health=await response.json();assert.equal(health.ok,true);assert.equal('process' in health,false);assert.equal('rooms' in health,false);assert.match(response.headers.get('strict-transport-security'),/max-age=31536000/);
   const operatorAsset=await fetch(`${base}/assets/operator.js`);assert.equal(operatorAsset.headers.get('cache-control'),'no-store');
@@ -311,7 +324,7 @@ test('configured public origin accepts its exact reverse-proxy WebSocket origin 
   const port=await freePort(),base=`http://127.0.0.1:${port}`,publicOrigin='https://show.example.test';
   const child=spawn(process.execPath,['src/server.js'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),PUBLIC_BASE_URL:publicOrigin,NODE_ENV:'test'},stdio:'ignore'});
   t.after(()=>child.kill());await waitForServer(base,child);
-  const created=await create(base,'Proxy origin',TEST_SESSION_SECRET,publicOrigin);assert.ok(created.url.startsWith(`${publicOrigin}/join/`));
+  const created=await create(base,'Proxy origin','proxy-origin',publicOrigin);assert.ok(created.url.startsWith(`${publicOrigin}/join/`));
   const accepted=new WebSocket(base.replace('http','ws')+'/ws',{headers:{Origin:publicOrigin}});
   const welcome=new Promise((resolve,reject)=>{accepted.once('error',reject);accepted.on('message',raw=>{const message=JSON.parse(raw.toString());if(message.type==='welcome')resolve(message)})});
   await once(accepted,'open');accepted.send(JSON.stringify({type:'hello',role:'operator',room:created.room.id,token:created.token}));

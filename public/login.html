@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090909"><title>Sign in — LightSync</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&amp;family=Geist+Mono:wght@100..900&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/styles.css?v=workspace-header-flush-2">
+</head>
+<body class="operator-page login-page">
+  <header class="topbar operator-topbar">
+    <a class="brand" href="/"><img class="brand-icon" src="/favicon.svg" alt=""><span>Light<span class="brand-light">Sync</span></span></a>
+    <nav class="login-nav" aria-label="Account navigation"><a class="button button-quiet" href="/">Home</a><a class="button button-secondary" href="/host">Host console</a></nav>
+  </header>
+  <main class="operator-shell">
+    <section id="login-screen" class="setup-card">
+      <div class="setup-story">
+        <h1>Bring the room<br><em>into sync.</em></h1>
+        <p>Sign in to shape the light, share one code, and turn a room full of phones into one coordinated show.</p>
+        <div class="host-highlights" aria-label="LightSync hosting features">
+          <div><span class="host-highlight-mark" aria-hidden="true"></span><span><strong>Shape the light</strong><small>Effects, color, and beat cues</small></span></div>
+          <div><span class="host-highlight-mark" aria-hidden="true"></span><span><strong>Bring everyone in</strong><small>One code and QR for the room</small></span></div>
+          <div><span class="host-highlight-mark" aria-hidden="true"></span><span><strong>Keep control</strong><small>Guests choose screen or torch</small></span></div>
+        </div>
+      </div>
+      <div class="setup-entry">
+        <div class="setup-entry-heading"><h2 id="login-title">Sign in to LightSync</h2></div>
+        <div id="host-auth" class="host-auth">
+          <p id="auth-message" role="status">Sign in with your email and password, or continue with Google.</p>
+          <div id="auth-options">
+            <form id="account-auth-form" class="host-create-form">
+              <label id="auth-name-label" class="hidden" for="auth-name">Name</label><input id="auth-name" class="hidden" maxlength="120" autocomplete="name" disabled>
+              <label for="auth-email">Email</label><input id="auth-email" type="email" maxlength="254" autocomplete="email" required>
+              <label for="auth-password">Password</label><input id="auth-password" type="password" minlength="8" maxlength="128" autocomplete="current-password" required>
+              <button id="auth-submit" type="submit" class="button button-primary button-large">Sign in with email</button>
+            </form>
+            <button id="auth-mode-toggle" class="button button-quiet" type="button">New to LightSync? Create an account</button>
+            <p class="auth-options-divider">Other Options</p>
+            <button id="google-sign-in" class="button button-primary button-large" type="button"><span id="google-icon" class="provider-icon" aria-hidden="true"></span><span>Continue with Google</span><span class="google-arrow" aria-hidden="true">→</span></button>
+          </div>
+          <form id="verify-email-form" class="host-create-form hidden">
+            <label for="email-verification-code">Verification code</label><input id="email-verification-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" required aria-describedby="verification-code-hint">
+            <small id="verification-code-hint">Enter the 6–8 digit code from your email.</small>
+            <button id="verify-email-submit" type="submit" class="button button-primary button-large">Verify email</button>
+            <button id="verification-resend" class="button button-quiet" type="button">Resend code</button>
+          </form>
+          <small>Google shares your verified email and profile name to create your host account. By continuing, you agree to the <a href="/terms">Terms of Use</a> and acknowledge the <a href="/privacy">Privacy Policy</a>.</small>
+        </div>
+        <div class="setup-entry-footer"><span class="status-square" aria-hidden="true"></span><span>Already signed in? <a href="/host">Open the host console</a>.</span></div>
+        <nav class="legal-links host-legal-links" aria-label="Legal"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Use</a></nav>
+      </div>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/assets/login.js?v=login-surface-1"></script>
+</body>
+</html>

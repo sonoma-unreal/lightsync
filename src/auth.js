@@ -7,6 +7,9 @@ export function assertProductionConfig() {
     throw new Error('SESSION_SECRET must contain at least 32 characters in production');
   }
   if (process.env.NODE_ENV === 'production') {
+    if (!process.env.NEON_AUTH_BASE_URL || !process.env.NEON_AUTH_JWKS_URL) {
+      throw new Error('NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL are required in production');
+    }
     const logLevel = (process.env.LOG_LEVEL || 'info').trim().toLowerCase();
     if (logLevel === 'debug' || logLevel === 'trace') {
       throw new Error('LOG_LEVEL must not be debug or trace in production');

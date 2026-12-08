@@ -31,9 +31,11 @@ export function createAccountStore({ databaseUrl = process.env.DATABASE_URL } = 
           email TEXT NOT NULL,
           name TEXT NOT NULL DEFAULT '',
           first_name TEXT NOT NULL DEFAULT '',
+            auth_provider TEXT NOT NULL DEFAULT 'google',
           created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
         );
+          ALTER TABLE lightsync_accounts ADD COLUMN IF NOT EXISTS auth_provider TEXT NOT NULL DEFAULT 'google';
         CREATE TABLE IF NOT EXISTS lightsync_account_sessions (
           token_hash CHAR(64) PRIMARY KEY,
           google_sub TEXT NOT NULL REFERENCES lightsync_accounts(google_sub) ON DELETE CASCADE,
@@ -66,7 +68,7 @@ export function createAccountStore({ databaseUrl = process.env.DATABASE_URL } = 
         `, [account.sub, account.email, account.name, account.firstName]);
         await pool.query('INSERT INTO lightsync_account_sessions(token_hash, google_sub) VALUES($1, $2)', [tokenHash, account.sub]);
       } else {
-        accounts.set(account.sub, account);
+        accounts.set(account.sub, { ...account, authProvider: 'google' });
         sessions.set(tokenHash, account.sub);
       }
       return token;
@@ -84,7 +86,9 @@ export function createAccountStore({ databaseUrl = process.env.DATABASE_URL } = 
         return rows[0] || null;
       }
       const sub = sessions.get(tokenHash);
-      return sub ? accounts.get(sub) || null : null;
+      if (!sub) return null;
+      const { authProvider: _authProvider, ...account } = accounts.get(sub) || {};
+      return Object.keys(account).length ? account : null;
     },
 
     async revokeSession(token) {
@@ -92,6 +96,63 @@ export function createAccountStore({ databaseUrl = process.env.DATABASE_URL } = 
       const tokenHash = hashToken(token);
       if (pool) await pool.query('DELETE FROM lightsync_account_sessions WHERE token_hash=$1', [tokenHash]);
       else sessions.delete(tokenHash);
+    },
+
+    async syncManagedAccount(profile) {
+      const account = cleanAccount(profile);
+      if (!account.sub || !account.email || profile.emailVerified !== true) {
+        throw new TypeError('A verified Managed Auth user is required');
+      }
+
+      if (pool) {
+        const client = await pool.connect();
+        let legacyShowsMigrated = false;
+        let legacyMigrationRequired = false;
+        try {
+          await client.query('BEGIN');
+          await client.query(`
+            INSERT INTO lightsync_accounts(google_sub, email, name, first_name, auth_provider)
+            VALUES($1, $2, $3, $4, 'managed')
+            ON CONFLICT(google_sub) DO UPDATE SET email=EXCLUDED.email, name=EXCLUDED.name, first_name=EXCLUDED.first_name, auth_provider='managed', updated_at=now()
+          `, [account.sub, account.email, account.name, account.firstName]);
+          const { rows: legacyAccounts } = await client.query(`
+            SELECT google_sub FROM lightsync_accounts
+            WHERE auth_provider='google' AND lower(email)=lower($1) AND google_sub<>$2
+            FOR UPDATE
+          `, [account.email, account.sub]);
+          if (legacyAccounts.length === 1) {
+            const legacySub = legacyAccounts[0].google_sub;
+            await client.query('UPDATE lightsync_saved_shows SET owner_sub=$1 WHERE owner_sub=$2', [account.sub, legacySub]);
+            await client.query('DELETE FROM lightsync_account_sessions WHERE google_sub=$1', [legacySub]);
+            await client.query('DELETE FROM lightsync_accounts WHERE google_sub=$1', [legacySub]);
+            legacyShowsMigrated = true;
+          } else {
+            legacyMigrationRequired = legacyAccounts.length > 1;
+          }
+          await client.query('COMMIT');
+        } catch (error) {
+          await client.query('ROLLBACK');
+          throw error;
+        } finally {
+          client.release();
+        }
+        return { ...account, legacyShowsMigrated, legacyMigrationRequired };
+      }
+
+      const legacyAccounts = [...accounts.entries()].filter(([sub, existing]) =>
+        sub !== account.sub && existing.authProvider === 'google' && existing.email.toLowerCase() === account.email.toLowerCase());
+      accounts.set(account.sub, { ...account, authProvider: 'managed' });
+      if (legacyAccounts.length === 1) {
+        const [legacySub] = legacyAccounts[0];
+        for (const [tokenHash, sub] of sessions) if (sub === legacySub) sessions.delete(tokenHash);
+        accounts.delete(legacySub);
+        for (const show of shows.values()) if (show.ownerSub === legacySub) show.ownerSub = account.sub;
+      }
+      return {
+        ...account,
+        legacyShowsMigrated: legacyAccounts.length === 1,
+        legacyMigrationRequired: legacyAccounts.length > 1,
+      };
     },
 
     async listShows(ownerSub) {

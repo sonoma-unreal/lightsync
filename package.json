@@ -9,17 +9,21 @@
   },
   "scripts": {
     "build": "node scripts/build.js",
+    "prestart": "npm run build",
+    "predev": "npm run build",
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test",
     "load": "node scripts/load.js"
   },
   "dependencies": {
+    "@neon/auth": "^0.8.2",
     "@neon/config": "^1.11.3",
     "@neon/env": "^1.6.15",
     "dotenv": "^18.0.9",
+    "esbuild": "^0.28.2",
     "fastify": "^5.6.2",
-    "google-auth-library": "^11.3.3",
+    "jose": "^6.3.0",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "ws": "^8.23.1"

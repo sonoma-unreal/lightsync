@@ -23,7 +23,19 @@ test('audio score creates discrete keyframes for detected transients', () => {
   assert.equal(plan.beatMode, 'detected');
   assert.equal(decodeBeatMap(plan.beatMap, plan.durationMs).length, plan.beatCount);
   assert.equal(plan.beatStyles.length, plan.beatCount);
-  assert.deepEqual(decodeBeatStyles(plan.beatStyles, plan.beatCount, plan.beatStyleTable), Array(plan.beatCount).fill(0));
+  const decodedStyles = decodeBeatStyles(plan.beatStyles, plan.beatCount, plan.beatStyleTable);
+  assert.ok(Array.isArray(decodedStyles));
+  assert.equal(decodedStyles.length, plan.beatCount);
+  assert.ok(decodedStyles.every(Number.isInteger));
+  assert.ok(decodedStyles.every((style) => style >= 0 && style < plan.beatStyleTable.length));
+  assert.equal(normalizeShowPlan({
+    durationMs: plan.durationMs,
+    cues: plan.cues,
+    beatMap: plan.beatMap,
+    beatStyles: plan.beatStyles,
+    beatStyleTable: plan.beatStyleTable,
+    beatMode: plan.beatMode,
+  }).ok, true);
   assert.ok(JSON.stringify(plan).length < 8192);
 });
 

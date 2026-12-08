@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 function boot(env) {
   return spawnSync(process.execPath, ['--input-type=module', '-e', "await import('./src/server.js')"], {
-    cwd: root, encoding: 'utf8', env: { ...process.env, NODE_ENV: 'test', HOST: '127.0.0.1', PORT: '3049', PUBLIC_BASE_URL: 'http://127.0.0.1:3049', SESSION_SECRET: '', ...env },
+    cwd: root, encoding: 'utf8', env: { ...process.env, NODE_ENV: 'test', HOST: '127.0.0.1', PORT: '3049', PUBLIC_BASE_URL: 'http://127.0.0.1:3049', NEON_AUTH_BASE_URL: 'https://auth.example.test/db', NEON_AUTH_JWKS_URL: 'https://auth.example.test/db/.well-known/jwks.json', SESSION_SECRET: '', ...env },
   });
 }
 

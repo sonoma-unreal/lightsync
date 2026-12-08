@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sourceDirs = ['src', 'public'];
@@ -25,4 +26,13 @@ for (const file of files) {
   }
 }
 
-console.log(`Build check passed: ${files.length} JavaScript files parse successfully (this app serves them directly; no bundling is needed).`);
+await build({
+  entryPoints: [join(root, 'src', 'managed-auth-client.js')],
+  outfile: join(root, 'dist', 'managed-auth.js'),
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: 'es2020',
+});
+
+console.log(`Build passed: ${files.length} JavaScript files parse successfully and the Managed Auth browser client is bundled.`);
