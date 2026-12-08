@@ -6,6 +6,7 @@ import { deleteMusicTrack, detectTrackMetadata, getMusicTrack, listMusicTracks, 
 import { lucide } from './lucide.js';
 import { openCustomColorPicker } from './custom-color-picker.js';
 import { createLightSyncAuthClient } from './managed-auth.js';
+import { readVerifiedAuth } from './auth-session.js';
 const $=(selector)=>document.querySelector(selector);
 const EFFECTS=[
   ['pulse','Pulse','Even, measured beacon pulse.'],['doubleBeat','Double beat','Two short pulses, then a breath.'],['heartbeat','Heartbeat','A paired heartbeat rhythm.'],
@@ -34,10 +35,9 @@ function renderAccount(data){
 }
 async function accountAccessToken(){
   if(!authClient)throw new Error('Sign in to continue.');
-  const result=await authClient.token();
-  if(result.error)throw new Error(result.error.message||'Your sign-in expired. Sign in again.');
-  if(typeof result.data?.token!=='string'||!result.data.token)throw new Error('Your sign-in expired. Sign in again.');
-  return result.data.token;
+  const auth=await readVerifiedAuth(authClient);
+  if(auth.status!=='authenticated')throw new Error('Your sign-in could not be confirmed. Sign in again.');
+  return auth.token;
 }
 async function accountFetch(url,options={}){
   const headers=new Headers(options.headers||{});
@@ -51,12 +51,9 @@ async function refreshAccount(){
     const config=await configResponse.json();
     if(!config.enabled){location.replace('/login');return false}
     authClient??=createLightSyncAuthClient(config.authUrl);
-    const sessionResult=await authClient.getSession();
-    if(sessionResult.error)throw new Error(sessionResult.error.message||'Could not check your sign-in.');
-    const authUser=sessionResult.data?.user||sessionResult.data?.session?.user;
-    if(!sessionResult.data?.session||!authUser||authUser.emailVerified!==true){location.replace('/login');return false}
-    const token=await accountAccessToken();
-    const response=await fetch('/api/auth/me',{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
+    const auth=await readVerifiedAuth(authClient);
+    if(auth.status!=='authenticated'){location.replace('/login');return false}
+    const response=await fetch('/api/auth/me',{headers:{Authorization:`Bearer ${auth.token}`},cache:'no-store'});
     if(response.status===401){location.replace('/login');return false}
     if(!response.ok)throw new Error('Could not confirm your LightSync account.');
     return renderAccount(await response.json());
