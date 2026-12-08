@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title description">
   <title id="title">LightSync Ls logo reveal</title>
-  <desc id="description">The Inter Ls monogram emerges in violet, brightens to pink-white neon, and holds against black.</desc>
+  <desc id="description">The Inter Ls monogram emerges in muted violet, brightens to cool blue-white neon with a subtle red-purple halo, and holds against black.</desc>
   <defs>
     <filter id="violet-halo" x="-200" y="-200" width="400" height="400" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
       <feGaussianBlur stdDeviation="20"/>
     </filter>
-    <filter id="pink-halo" x="-140" y="-140" width="280" height="280" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+    <filter id="blue-halo" x="-140" y="-140" width="280" height="280" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
       <feGaussianBlur stdDeviation="8"/>
     </filter>
     <filter id="edge-glow" x="-100" y="-100" width="200" height="200" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
@@ -14,19 +14,19 @@
   </defs>
   <rect width="1920" height="1080" fill="#000000"/>
   <g font-family="Inter, sans-serif" font-size="88" font-weight="600" text-anchor="middle" dominant-baseline="central" text-rendering="geometricPrecision" transform="translate(960 540)">
-    <text fill="#7019b6" filter="url(#violet-halo)" opacity="0">Ls
+    <text fill="#895781" filter="url(#violet-halo)" opacity="0">Ls
       <animate attributeName="opacity" values="0;0;0.12;0.34;0.26;0.26" keyTimes="0;0.0333;0.1333;0.25;0.3333;1" begin="0s" dur="3s" fill="freeze"/>
     </text>
-    <text fill="#e52dc7" filter="url(#pink-halo)" opacity="0">Ls
+    <text fill="#87c6ff" filter="url(#blue-halo)" opacity="0">Ls
       <animate attributeName="opacity" values="0;0;0.08;0.28;0.23;0.23" keyTimes="0;0.0333;0.1333;0.25;0.3333;1" begin="0s" dur="3s" fill="freeze"/>
     </text>
     <text fill="none" stroke="#f55cdd" stroke-width="1.8" filter="url(#edge-glow)" opacity="0">Ls
       <animate attributeName="opacity" values="0;0;0.2;0.44;0.22;0.22" keyTimes="0;0.0333;0.1333;0.25;0.3333;1" begin="0s" dur="3s" fill="freeze"/>
-      <animate attributeName="stroke" values="#612480;#612480;#9d35b2;#ed45ce;#ff72e5;#ff72e5" keyTimes="0;0.0333;0.1333;0.25;0.3333;1" begin="0s" dur="3s" fill="freeze"/>
+      <animate attributeName="stroke" values="#514163;#514163;#8c83bb;#a9ddff;#b78bab;#b78bab" keyTimes="0;0.0333;0.1333;0.25;0.3333;1" begin="0s" dur="3s" fill="freeze"/>
     </text>
     <text fill="#fff1fc" opacity="0">Ls
       <animate attributeName="opacity" values="0;0;0.08;0.52;1;1" keyTimes="0;0.0333;0.1333;0.25;0.3333;1" begin="0s" dur="3s" fill="freeze"/>
-      <animate attributeName="fill" values="#612480;#612480;#a33aaf;#eb57d0;#fff1fc;#fff1fc" keyTimes="0;0.0333;0.1333;0.25;0.3333;1" begin="0s" dur="3s" fill="freeze"/>
+      <animate attributeName="fill" values="#453b59;#453b59;#8795c6;#b6d9fb;#eff9ff;#eff9ff" keyTimes="0;0.0333;0.1333;0.25;0.3333;1" begin="0s" dur="3s" fill="freeze"/>
     </text>
   </g>
 </svg>
