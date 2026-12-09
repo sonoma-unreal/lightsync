@@ -166,10 +166,13 @@ export function showCueAt(plan, elapsedMs) {
 
 export function showStateAt(state, serverTimeMs, groupIndex = null) {
   if (!state?.showPlan || state.status !== 'running') return state;
+  const sectionLook = groupIndex === null ? null : state.sectionEffects?.[groupIndex];
   const anchorMs = state.showPlan.anchorMs || 0;
   const elapsed = serverTimeMs - state.startedAt - anchorMs;
   const cue = showCueAt(state.showPlan, elapsed);
-  if (!cue || (cue.group !== null && cue.group !== groupIndex)) return { ...state, status: 'idle', torchEnabled: false };
+  if (!cue || (cue.group !== null && cue.group !== groupIndex)) {
+    return sectionLook ? { ...state, ...sectionLook } : { ...state, status: 'idle', torchEnabled: false };
+  }
   const beatTimes = getBeatTimes(state.showPlan);
   let beatIndex = -1, beatPulseAt = null;
   if (beatTimes) {
@@ -180,7 +183,7 @@ export function showStateAt(state, serverTimeMs, groupIndex = null) {
   }
   const styleIndex = beatIndex >= 0 && state.showPlan.beatStyles ? BEAT_MAP_ALPHABET.indexOf(state.showPlan.beatStyles[beatIndex]) : -1;
   const beatStyle = styleIndex >= 0 ? state.showPlan.beatStyleTable?.[styleIndex] : null;
-  return { ...state, effect: beatStyle?.effect || cue.effect, rate: cue.rate, screenColor: beatStyle?.screenColor || cue.screenColor, accentColor: beatStyle?.screenColor || cue.accentColor, startedAt: state.startedAt + anchorMs + cue.at, beatIndex, beatPulseAt };
+  return { ...state, ...(sectionLook || {}), effect: sectionLook?.effect || beatStyle?.effect || cue.effect, rate: sectionLook?.rate ?? cue.rate, screenColor: sectionLook?.screenColor || beatStyle?.screenColor || cue.screenColor, accentColor: sectionLook?.accentColor || beatStyle?.screenColor || cue.accentColor, startedAt: state.startedAt + anchorMs + cue.at, beatIndex, beatPulseAt };
 }
 
 const mod = (n, m) => ((n % m) + m) % m;

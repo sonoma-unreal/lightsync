@@ -131,7 +131,12 @@ function renderKeyframeEditor(plan, onUpdate, resetSelection = true, analysis = 
   shell.querySelector('#timeline-zoom-out').onclick = () => zoomTo(timelineZoom / 1.5);
   shell.querySelector('#timeline-zoom-in').onclick = () => zoomTo(timelineZoom * 1.5);
   shell.querySelector('#timeline-fit').onclick = () => { timelineZoom = 1; timelineStartMs = 0; followPlayback = true; drawTimeline(canvas, times, table, indices); };
-  canvas.onwheel = event => { event.preventDefault(); const rect = canvas.getBoundingClientRect(), x = Math.max(Number(canvas.dataset.left), Math.min(Number(canvas.dataset.right), event.clientX - rect.left)), left = Number(canvas.dataset.left), right = Number(canvas.dataset.right), start = Number(canvas.dataset.start), span = Number(canvas.dataset.span), anchor = start + ((x - left) / Math.max(1, right - left)) * span; zoomTo(timelineZoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2), anchor); };
+  canvas.onwheel = event => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    const rect = canvas.getBoundingClientRect(), x = Math.max(Number(canvas.dataset.left), Math.min(Number(canvas.dataset.right), event.clientX - rect.left)), left = Number(canvas.dataset.left), right = Number(canvas.dataset.right), start = Number(canvas.dataset.start), span = Number(canvas.dataset.span), anchor = start + ((x - left) / Math.max(1, right - left)) * span;
+    zoomTo(timelineZoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2), anchor);
+  };
   if (resizeObserver) resizeObserver.disconnect(); resizeObserver = new ResizeObserver(() => drawTimeline(canvas, times, table, indices)); resizeObserver.observe(canvas.parentElement);
 }
 let resizeObserver = null;

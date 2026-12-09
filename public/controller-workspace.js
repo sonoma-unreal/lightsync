@@ -2,7 +2,7 @@ const STORAGE_KEY = 'crowdsync.controller.workspace.v2';
 const LAYOUT_PRESETS_KEY = 'crowdsync.controller.workspace-presets.v1';
 const THEME_KEY = 'crowdsync.controller.theme.v1';
 const PERFORMANCE_KEY = 'crowdsync.controller.performance.v1';
-try { localStorage.removeItem('crowdsync.community-look-packs.v1'); } catch {}
+const WORKSPACE_MODE_KEY = 'crowdsync.controller.workspace-mode.v1';
 const ICONS = {
   minimize: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11.5h10"/></svg>',
   restore: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4h8v8H4z"/></svg>',
@@ -13,7 +13,7 @@ const prefsButton = document.querySelector('#controller-preferences');
 const preferenceDialog = document.createElement('dialog');
 preferenceDialog.className = 'controller-preferences-dialog';
 preferenceDialog.setAttribute('aria-labelledby', 'controller-preferences-title');
-  preferenceDialog.innerHTML = '<form method="dialog"><header><div><div class="eyebrow">PRODUCTION DESK</div><h2 id="controller-preferences-title">Workspace preferences</h2></div><button class="square-icon" value="close" aria-label="Close preferences"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button></header><p class="preferences-copy">Arrange the control desk for this device. Window layouts and appearance are saved locally.</p><section class="preference-section workspace-layout-section"><h3>Saved workspace layouts</h3><p class="small-copy">Save window positions, sizes, visibility and arrangement for reuse on another show.</p><div class="workspace-layout-save-row"><input id="workspace-layout-name" maxlength="40" placeholder="Name this layout" aria-label="Workspace layout name"><button id="save-workspace-layout" class="button button-secondary" type="button">Save current</button></div><div class="workspace-layout-load-row"><select id="workspace-layout-select" aria-label="Saved workspace layouts"><option value="">No saved layouts</option></select><button id="load-workspace-layout" class="button button-secondary" type="button" disabled>Load</button><button id="delete-workspace-layout" class="button button-quiet" type="button" disabled>Delete</button></div><p id="workspace-layout-status" class="small-copy" aria-live="polite"></p></section><section class="preference-section theme-section"><h3>Theme</h3><p class="small-copy">Pick a palette or save your own colors for this browser.</p><div class="preference-choice-row"><button type="button" data-theme-choice="dark">Dark</button><button type="button" data-theme-choice="light">Light</button><button type="button" data-theme-choice="aurora">Aurora</button><button type="button" data-theme-choice="ember">Ember</button></div><div class="theme-save-row"><input id="custom-theme-name" maxlength="32" placeholder="Name a theme" aria-label="Custom theme name"><select id="saved-theme-select" aria-label="Saved custom themes"><option value="">Saved themes</option></select><button id="load-custom-theme" class="button button-secondary" type="button" disabled>Use</button><button id="delete-custom-theme" class="button button-quiet" type="button" disabled>Delete</button></div><div class="theme-color-fields"><label>Background<input data-theme-color="bg" type="color" value="#090909"></label><label>Panel<input data-theme-color="panel" type="color" value="#111110"></label><label>Raised<input data-theme-color="raised" type="color" value="#191917"></label><label>Lines<input data-theme-color="line" type="color" value="#363632"></label><label>Text<input data-theme-color="text" type="color" value="#f2f1ec"></label><label>Accent<input data-theme-color="action" type="color" value="#b8a8ff"></label></div><button id="save-custom-theme" class="button button-secondary" type="button">Save custom theme</button><p id="theme-status" class="small-copy" aria-live="polite"></p></section><section class="preference-section"><label class="preference-switch"><span><strong>Performance mode</strong><small>Reduce background movement and interface transitions.</small></span><input id="performance-mode" type="checkbox"><i aria-hidden="true"></i></label></section><section class="preference-section"><h3>Workspace windows</h3><div class="workspace-window-list"></div><button class="button button-secondary restore-all" type="button">Restore all windows</button><button class="button button-quiet reset-layout" type="button">Reset layout and preferences</button></section></form>';
+  preferenceDialog.innerHTML = '<form method="dialog"><header><div><div class="eyebrow">PRODUCTION DESK</div><h2 id="controller-preferences-title">Control desk settings</h2></div><button class="square-icon" value="close" aria-label="Close preferences"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button></header><p class="preferences-copy">Tune your production workspace. Layout and appearance stay saved on this device.</p><section class="preference-section workspace-layout-section"><h3>Saved workspace layouts</h3><p class="small-copy">Save window positions, sizes, visibility and arrangement for reuse on another show.</p><div class="workspace-layout-save-row"><input id="workspace-layout-name" maxlength="40" placeholder="Name this layout" aria-label="Workspace layout name"><button id="save-workspace-layout" class="button button-secondary" type="button">Save current</button></div><div class="workspace-layout-load-row"><select id="workspace-layout-select" aria-label="Saved workspace layouts"><option value="">No saved layouts</option></select><button id="load-workspace-layout" class="button button-secondary" type="button" disabled>Load</button><button id="delete-workspace-layout" class="button button-quiet" type="button" disabled>Delete</button></div><p id="workspace-layout-status" class="small-copy" aria-live="polite"></p></section><section class="preference-section theme-section"><h3>Theme</h3><p class="small-copy">Pick a palette or save your own colors for this browser.</p><div class="preference-choice-row"><button type="button" data-theme-choice="dark">Dark</button><button type="button" data-theme-choice="light">Light</button><button type="button" data-theme-choice="aurora">Aurora</button><button type="button" data-theme-choice="ember">Ember</button></div><div class="theme-save-row"><input id="custom-theme-name" maxlength="32" placeholder="Name a theme" aria-label="Custom theme name"><select id="saved-theme-select" aria-label="Saved custom themes"><option value="">Saved themes</option></select><button id="load-custom-theme" class="button button-secondary" type="button" disabled>Use</button><button id="delete-custom-theme" class="button button-quiet" type="button" disabled>Delete</button></div><div class="theme-color-fields"><label>Background<input data-theme-color="bg" type="color" value="#090909"></label><label>Panel<input data-theme-color="panel" type="color" value="#111110"></label><label>Raised<input data-theme-color="raised" type="color" value="#191917"></label><label>Lines<input data-theme-color="line" type="color" value="#363632"></label><label>Text<input data-theme-color="text" type="color" value="#f2f1ec"></label><label>Accent<input data-theme-color="action" type="color" value="#b8a8ff"></label></div><button id="save-custom-theme" class="button button-secondary" type="button">Save custom theme</button><p id="theme-status" class="small-copy" aria-live="polite"></p></section><section class="preference-section"><h3>Workspace layout</h3><p class="small-copy">Choose a step-by-step flow or keep every control on one scrollable desk.</p><div class="preference-choice-row"><button type="button" data-workspace-mode="tabs">Tabbed workflow</button><button type="button" data-workspace-mode="all">Full desk</button></div></section><section class="preference-section"><label class="preference-switch"><span><strong>Performance mode</strong><small>Reduce background movement and interface transitions.</small></span><input id="performance-mode" type="checkbox"><i aria-hidden="true"></i></label></section><section class="preference-section"><h3>Workspace windows</h3><div class="workspace-window-list"></div><button class="button button-secondary restore-all" type="button">Restore all windows</button><button class="button button-quiet reset-layout" type="button">Reset layout and preferences</button></section></form>';
 document.body.append(preferenceDialog);
 const contextMenu = document.createElement('div');
 contextMenu.className = 'workspace-context-menu hidden';
@@ -26,13 +26,14 @@ addWindowButton.type = 'button';
 addWindowButton.setAttribute('aria-label', 'Add a workspace window');
 addWindowButton.title = 'Add window';
 addWindowButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-document.body.append(addWindowButton);
 const addWindowDialog = document.createElement('dialog');
 addWindowDialog.className = 'add-window-dialog';
 addWindowDialog.setAttribute('aria-labelledby', 'add-window-title');
   addWindowDialog.innerHTML = '<header><div><div class="eyebrow">WORKSPACE</div><h2 id="add-window-title">Add a window</h2></div><button class="square-icon" value="close" formmethod="dialog" aria-label="Close window picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button></header><p>Drag a title bar to move a window beside another or change its order. Hold Shift while dragging to place a window freely over the canvas, or while resizing for a custom size. Release a floating window without Shift to return it to the layout. Resize from any edge or corner, or hide a window with right-click.</p><div class="add-window-options"><button type="button" data-add-window="sync-check"><strong>Sync check</strong><small>Manage the audience timing test.</small></button><button type="button" data-add-window="join-code"><strong>Room code &amp; QR</strong><small>Share the room with guests.</small></button><button type="button" data-add-window="effect-library"><strong>Effects library</strong><small>Choose and preview built-in looks.</small></button><button type="button" data-add-window="custom-effects"><strong>Custom effects</strong><small>Compose and save timed light sequences.</small></button><button type="button" data-add-window="color-palette"><strong>Color palette</strong><small>Choose colors for live lighting and cue designs.</small></button><button type="button" data-add-window="cue-sheet"><strong>Songs &amp; beat cues</strong><small>Upload audio, analyze rhythm, and create a light score.</small></button><button type="button" data-add-window="keyframe-timeline"><strong>Keyframe timeline</strong><small>Arrange light changes along detected beats.</small></button><button type="button" data-add-window="crowd-preview"><strong>Audience preview</strong><small>Preview the selected show output.</small></button><button type="button" data-add-window="show-controls"><strong>Live controls</strong><small>Transport, output and audience messaging.</small></button><button type="button" data-add-window="show-activity"><strong>Show activity</strong><small>Recent room events and connection status.</small></button></div>';
 document.body.append(addWindowDialog);
 const consoleView = document.querySelector('#console');
+const consoleActions = consoleView?.querySelector('.console-heading-actions');
+(consoleActions || document.body).append(addWindowButton);
 function updateAddButtonVisibility() { addWindowButton.classList.toggle('hidden', !!consoleView?.classList.contains('hidden')); }
 updateAddButtonVisibility();
 if (consoleView) new MutationObserver(updateAddButtonVisibility).observe(consoleView, { attributes: true, attributeFilter: ['class'] });
@@ -148,11 +149,6 @@ function addWindowBar(card) {
   card.classList.add('workspace-window');
   card.dataset.windowLabel = label;
 }
-function syncWorkspaceWindowbarOffsets() {
-  for (const card of document.querySelectorAll('.workspace-window')) {
-    card.style.setProperty('--workspace-windowbar-sticky-top', `calc(0px - ${getComputedStyle(card).paddingTop})`);
-  }
-}
 function setupRoots() {
   for (const root of roots) {
     const children = root.dataset.workspaceGrid === 'show'
@@ -241,7 +237,9 @@ function updateDragField(event) {
   event.currentTarget.style.setProperty('--pointer-y', `${event.clientY - bounds.top}px`);
 }
 function defaultColumns(card) {
-  if (card.classList.contains('cue-builder-card') || card.classList.contains('custom-effect-maker-card') || card.classList.contains('keyframe-timeline-card')) return 12;
+  if (card.classList.contains('cue-builder-card') || card.classList.contains('keyframe-timeline-card')) return 12;
+  if (card.classList.contains('custom-effect-maker-card')) return 8;
+  if (card.classList.contains('color-palette-card')) return 4;
   if (card.classList.contains('audience-setup-card') || card.classList.contains('live-controls-card')) return 8;
   if (card.classList.contains('join-card') || card.classList.contains('activity-card')) return 4;
   if (card.classList.contains('crowd-preview-card')) return 7;
@@ -599,6 +597,7 @@ function setTheme(theme) {
   const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = custom?.colors.bg || (preset === 'light' ? '#f2f1ec' : preset === 'ember' ? '#1a0d09' : preset === 'aurora' ? '#0d1020' : '#090909');
   window.dispatchEvent(new Event('crowdsync:theme'));
 }
+function setWorkspaceMode(mode){if(!['tabs','all'].includes(mode))return;document.body.dataset.workspaceMode=mode;try{localStorage.setItem(WORKSPACE_MODE_KEY,mode)}catch{}preferenceDialog.querySelectorAll('[data-workspace-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.workspaceMode===mode)));document.dispatchEvent(new Event('crowdsync:workspace-mode'))}
 function setPerformanceMode(enabled) {
   document.body.dataset.performance = enabled ? 'reduced' : 'full';
   preferenceDialog.querySelector('#performance-mode').checked = enabled;
@@ -606,15 +605,14 @@ function setPerformanceMode(enabled) {
 }
 
 setupRoots();
-syncWorkspaceWindowbarOffsets();
-window.addEventListener('resize', syncWorkspaceWindowbarOffsets);
-try { setTheme(localStorage.getItem(THEME_KEY) || 'dark'); setPerformanceMode(localStorage.getItem(PERFORMANCE_KEY) === 'reduced'); } catch { setTheme('dark'); setPerformanceMode(false); }
+try { setTheme(localStorage.getItem(THEME_KEY) || 'dark'); setPerformanceMode(localStorage.getItem(PERFORMANCE_KEY) === 'reduced'); setWorkspaceMode(localStorage.getItem(WORKSPACE_MODE_KEY) || 'tabs'); } catch { setTheme('dark'); setPerformanceMode(false); setWorkspaceMode('tabs'); }
 prefsButton?.addEventListener('click', () => { renderWindowSettings(); preferenceDialog.showModal(); });
 renderWorkspacePresets();
 preferenceDialog.querySelector('#save-workspace-layout').addEventListener('click', saveWorkspacePreset);
 preferenceDialog.querySelector('#load-workspace-layout').addEventListener('click', loadWorkspacePreset);
 preferenceDialog.querySelector('#delete-workspace-layout').addEventListener('click', deleteWorkspacePreset);
 preferenceDialog.querySelector('#workspace-layout-select').addEventListener('change', () => renderWorkspacePresets(preferenceDialog.querySelector('#workspace-layout-select').value));
+preferenceDialog.querySelectorAll('[data-workspace-mode]').forEach((button) => button.addEventListener('click', () => setWorkspaceMode(button.dataset.workspaceMode)));
 preferenceDialog.querySelectorAll('[data-theme-choice]').forEach((button) => button.addEventListener('click', () => setTheme(button.dataset.themeChoice)));
 renderCustomThemes();
 preferenceDialog.querySelector('#saved-theme-select').addEventListener('change', () => renderCustomThemes(preferenceDialog.querySelector('#saved-theme-select').value));
@@ -672,7 +670,7 @@ function openWorkspaceWindow(id) {
   card.classList.remove('is-hidden-window', 'is-minimized-window');
   const root = card.closest('[data-workspace-grid]');
   const step = root?.dataset.workspaceGrid;
-  if (step) document.querySelector(`[data-step="${CSS.escape(step)}"]`)?.click();
+  if (step && document.body.dataset.workspaceMode !== 'all') document.querySelector(`[data-step="${CSS.escape(step)}"]`)?.click();
   addWindowDialog.close(); saveWorkspace();
   requestAnimationFrame(() => { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.classList.add('workspace-window-opened'); setTimeout(() => card.classList.remove('workspace-window-opened'), 900); });
 }

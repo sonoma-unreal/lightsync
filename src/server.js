@@ -30,7 +30,10 @@ const managedAuthEnabled = Boolean(verifyManagedToken);
 const trustProxyCidrs = String(process.env.TRUST_PROXY_CIDRS || '').split(',').map((value) => value.trim()).filter(Boolean);
 const app = Fastify({
   trustProxy: trustProxyCidrs.length ? trustProxyCidrs : false,
-  logger: { level: process.env.LOG_LEVEL || 'info', serializers: { req: (request) => ({ method: request.method, url: (() => { try { return new URL(request.url, 'http://localhost').pathname; } catch { return '/'; } })() }) } },
+  // Render's frequent health probes are infrastructure noise. Keep warnings,
+  // errors, and explicit application logs while omitting per-request JSON logs.
+  disableRequestLogging: true,
+  logger: { level: process.env.LOG_LEVEL || 'info' },
   bodyLimit: 16 * 1024,
 });
 const accountStore = createAccountStore();
@@ -149,7 +152,10 @@ const joinUrl = (id, request) => {
   const base = configuredBase?.origin || `${request.protocol === 'https' ? 'https' : 'http'}://${safeHost}`;
   return `${base}/join/${id}`;
 };
-const roomState = (room) => ({ id: room.id, name: room.name, status: room.status, effect: room.effect, rate: room.rate, torchEnabled: room.torchEnabled, screenMode: room.screenMode, screenColor: room.screenColor, accentColor: room.accentColor, enhancedProtection: room.enhancedProtection, startedAt: room.startedAt, pausedAt: room.pausedAt, epoch: room.epoch, sequence: room.sequence, audience: room.audience.size, waiting: room.waiting.size, groups: room.groups.map((name, index) => ({ index, name, joined: [...room.audience].filter((ws) => ws.groupIndex === index).length })), syncTest: room.syncTest, marquee: room.marquee, showPlan: room.showPlan });
+const roomState = (room, groupIndex = null) => {
+  const sectionLook = groupIndex === null ? null : room.sectionEffects?.[groupIndex];
+  return { id: room.id, name: room.name, status: room.status, effect: sectionLook?.effect || room.effect, rate: sectionLook?.rate ?? room.rate, torchEnabled: room.torchEnabled, screenMode: room.screenMode, screenColor: sectionLook?.screenColor || room.screenColor, accentColor: sectionLook?.accentColor || room.accentColor, enhancedProtection: room.enhancedProtection, startedAt: room.startedAt, pausedAt: room.pausedAt, epoch: room.epoch, sequence: room.sequence, audience: room.audience.size, waiting: room.waiting.size, groups: room.groups.map((name, index) => ({ index, name, joined: [...room.audience].filter((ws) => ws.groupIndex === index).length })), sectionEffects: room.sectionEffects || {}, syncTest: room.syncTest, marquee: room.marquee, showPlan: room.showPlan };
+};
 function savedRoomConfig(room) {
   return {
     effect: room.effect,
@@ -158,6 +164,7 @@ function savedRoomConfig(room) {
     screenColor: room.screenColor,
     accentColor: room.accentColor,
     groups: room.groups,
+    sectionEffects: room.sectionEffects,
     marquee: room.marquee,
     showPlan: room.showPlan,
   };
@@ -167,11 +174,24 @@ function roomFromSavedConfig(id, name, ownerSub, savedShowId, config = {}) {
   const requestedEffect = typeof config.effect === 'string' && Object.hasOwn(TORCH_EFFECTS, config.effect) ? config.effect : 'solid';
   const requestedRate = typeof config.rate === 'number' && Number.isFinite(config.rate) ? config.rate : 1.2;
   const look = normalizeTorchSettings(requestedEffect, requestedRate, enhancedProtection);
-  const groups = Array.isArray(config.groups) && config.groups.length >= 2 && config.groups.length <= 6 && config.groups.every((group) => typeof group === 'string' && group.trim().length > 0 && group.trim().length <= 24)
+  const groups = Array.isArray(config.groups) && config.groups.length >= 1 && config.groups.length <= 6 && config.groups.every((group) => typeof group === 'string' && group.trim().length > 0 && group.trim().length <= 24)
     ? config.groups.map((group) => group.trim()) : [];
   const colorsValid = typeof config.screenColor === 'string' && /^#[\da-f]{6}$/i.test(config.screenColor) && typeof config.accentColor === 'string' && /^#[\da-f]{6}$/i.test(config.accentColor);
   const planResult = normalizeShowPlan(config.showPlan, enhancedProtection);
   const showPlan = planResult.ok && (!planResult.plan || planResult.plan.cues.every((cue) => cue.group === null || cue.group < groups.length)) ? planResult.plan : null;
+  const sectionEffects = {};
+  if (config.sectionEffects && typeof config.sectionEffects === 'object' && !Array.isArray(config.sectionEffects)) {
+    for (const [key, value] of Object.entries(config.sectionEffects)) {
+      const groupIndex = Number(key);
+      if (!Number.isSafeInteger(groupIndex) || groupIndex < 0 || groupIndex >= groups.length || !value || !Object.hasOwn(TORCH_EFFECTS, value.effect)) continue;
+      const look = normalizeTorchSettings(value.effect, Number(value.rate), enhancedProtection);
+      sectionEffects[groupIndex] = {
+        effect: look.effect, rate: look.rate,
+        screenColor: typeof value.screenColor === 'string' && /^#[\da-f]{6}$/i.test(value.screenColor) ? value.screenColor.toLowerCase() : '#25c3e8',
+        accentColor: typeof value.accentColor === 'string' && /^#[\da-f]{6}$/i.test(value.accentColor) ? value.accentColor.toLowerCase() : '#a855f7',
+      };
+    }
+  }
   return {
     id, instance: crypto.randomUUID(), name, ownerSub, savedShowId,
     status: 'idle', effect: look.effect, rate: look.rate, enhancedProtection,
@@ -182,7 +202,7 @@ function roomFromSavedConfig(id, name, ownerSub, savedShowId, config = {}) {
     accentColor: colorsValid ? config.accentColor.toLowerCase() : '#a855f7',
     startedAt: 0, pausedAt: 0, epoch: 0, sequence: 0, lastCommandId: 0,
     expiresAt: Date.now() + 12 * 60 * 60 * 1000, audience: new Set(), waiting: new Set(), operators: new Set(), clockProbes: new Map(),
-    audienceIndex: 0, groups, syncTest: { active: false, completed: false, testId: 0, startedAt: 0 },
+    audienceIndex: 0, groups, sectionEffects, syncTest: { active: false, completed: false, testId: 0, startedAt: 0 },
     marquee: typeof config.marquee === 'string' ? config.marquee.replace(/[<>]/g, '').trim().slice(0, 90) : '',
     showPlan,
   };
@@ -194,7 +214,7 @@ function saveRoomSnapshot(room) {
   room.saveQueue = (room.saveQueue || Promise.resolve()).catch(() => {}).then(() => accountStore.updateShow(ownerSub, savedShowId, name, config));
   return room.saveQueue;
 }
-const savedShowCommands = new Set(['effect', 'rate', 'protection', 'screen-colors', 'show-plan', 'groups', 'marquee']);
+const savedShowCommands = new Set(['effect', 'rate', 'protection', 'screen-colors', 'show-plan', 'groups', 'section-effect', 'sections-reset', 'marquee']);
 const send = (ws, data) => {
   if (ws.readyState !== WebSocket.OPEN) return;
   if (ws.bufferedAmount > 1_048_576) { ws.close(1013, 'Slow client'); return; }
@@ -221,10 +241,9 @@ app.addHook('onSend', async (request, reply, payload) => {
 });
 function publish(room, type = 'state') {
   room.sequence++;
-  const packet = { type, state: roomState(room) };
-  for (const ws of room.audience) send(ws, packet);
-  for (const ws of room.waiting) send(ws, packet);
-  for (const ws of room.operators) send(ws, packet);
+  for (const ws of room.audience) send(ws, { type, state: roomState(room, ws.groupIndex ?? null) });
+  for (const ws of room.waiting) send(ws, { type, state: roomState(room, ws.groupIndex ?? null) });
+  for (const ws of room.operators) send(ws, { type, state: roomState(room) });
 }
 function publishPresence(room) {
   if (room.presenceTimer) return;
@@ -242,7 +261,7 @@ function authenticate(req, reply) {
 const commandFields = Object.freeze({
   start: [], resume: [], 'sync-start': [], 'sync-stop': [], pause: [], stop: [], blackout: [], 'clear-blackout': [],
   effect: ['effect', 'rate'], rate: ['value'], protection: ['enabled', 'acknowledgedRisk'], torch: ['enabled'], 'screen-mode': ['enabled'],
-  'screen-colors': ['screenColor', 'accentColor'], 'show-plan': ['plan'], groups: ['groups'], marquee: ['text'],
+  'screen-colors': ['screenColor', 'accentColor'], 'show-plan': ['plan'], groups: ['groups'], 'section-effect': ['groupIndex', 'effect', 'rate', 'screenColor', 'accentColor'], 'sections-reset': [], marquee: ['text'],
 });
 function validateCommand(message) {
   if (!message || Object.getPrototypeOf(message) !== Object.prototype || message.type !== 'command' || typeof message.command !== 'string' || !Object.hasOwn(commandFields, message.command)) return false;
@@ -255,7 +274,8 @@ function validateCommand(message) {
     case 'torch': case 'screen-mode': return typeof message.enabled === 'boolean';
     case 'screen-colors': return typeof message.screenColor === 'string' && /^#[\da-f]{6}$/i.test(message.screenColor) && typeof message.accentColor === 'string' && /^#[\da-f]{6}$/i.test(message.accentColor);
     case 'show-plan': return message.plan === null || normalizeShowPlan(message.plan).ok;
-    case 'groups': return Array.isArray(message.groups) && (message.groups.length === 0 || (message.groups.length >= 2 && message.groups.length <= 6 && message.groups.every((name) => typeof name === 'string' && name.trim().length >= 1 && name.trim().length <= 24 && !/[\u0000-\u001f]/.test(name)))) && new Set(message.groups.map((name) => name.trim().toLocaleLowerCase())).size === message.groups.length;
+    case 'groups': return Array.isArray(message.groups) && (message.groups.length === 0 || (message.groups.length >= 1 && message.groups.length <= 6 && message.groups.every((name) => typeof name === 'string' && name.trim().length >= 1 && name.trim().length <= 24 && !/[\u0000-\u001f]/.test(name)))) && new Set(message.groups.map((name) => name.trim().toLocaleLowerCase())).size === message.groups.length;
+    case 'section-effect': return Number.isSafeInteger(message.groupIndex) && message.groupIndex >= 0 && typeof message.effect === 'string' && Object.hasOwn(TORCH_EFFECTS, message.effect) && (message.rate === undefined || (typeof message.rate === 'number' && Number.isFinite(message.rate) && message.rate >= 0 && message.rate <= 3)) && (message.screenColor === undefined || (typeof message.screenColor === 'string' && /^#[\da-f]{6}$/i.test(message.screenColor))) && (message.accentColor === undefined || (typeof message.accentColor === 'string' && /^#[\da-f]{6}$/i.test(message.accentColor)));
     case 'marquee': return typeof message.text === 'string' && message.text.length <= 500;
     default: return true;
   }
@@ -287,6 +307,13 @@ function applyCommand(room, message) {
     if (!TORCH_EFFECTS[message.effect]) return { error: 'Unsupported torch effect' };
     const normalized = normalizeTorchSettings(message.effect, message.rate ?? room.rate, room.enhancedProtection);
     room.effect = normalized.effect; room.rate = normalized.rate;
+  } else if (cmd === 'section-effect') {
+    if (message.groupIndex >= room.groups.length) return { error: 'Choose a configured audience section' };
+    const normalized = normalizeTorchSettings(message.effect, message.rate ?? room.rate, room.enhancedProtection);
+    room.sectionEffects[message.groupIndex] = { effect: normalized.effect, rate: normalized.rate, screenColor: String(message.screenColor || room.screenColor).toLowerCase(), accentColor: String(message.accentColor || room.accentColor).toLowerCase() };
+  } else if (cmd === 'sections-reset') {
+    room.sectionEffects = {};
+    if (room.showPlan) room.showPlan = { ...room.showPlan, cues: room.showPlan.cues.map((cue) => ({ ...cue, group: null })) };
   } else if (cmd === 'rate') {
     const normalized = normalizeTorchSettings(room.effect, message.value, room.enhancedProtection);
     room.rate = normalized.rate;
@@ -315,6 +342,7 @@ function applyCommand(room, message) {
     if (room.status === 'running' || room.audience.size || room.waiting.size) return { error: 'Set audience sections before guests join and before the show starts' };
     if (room.showPlan?.cues.some((cue) => cue.group !== null && cue.group >= message.groups.length)) return { error: 'Clear or update the cue sheet before changing its audience sections' };
     room.groups = message.groups.map((name) => name.trim());
+    room.sectionEffects = {};
   } else if (cmd === 'marquee') {
     if (typeof message.text !== 'string') return { error: 'Message must be text' };
     room.marquee = message.text.replace(/[<>]/g, '').trim().slice(0, 90);
@@ -490,6 +518,23 @@ app.post('/api/operator/close', async (req, reply) => {
   rooms.delete(room.id);
   return { ok: true };
 });
+app.post('/api/operator/rotate-code', async (req, reply) => {
+  const auth = authenticate(req, reply); if (!auth) return;
+  const room = auth.room;
+  if (room.status !== 'idle' || room.audience.size || room.waiting.size || room.syncTest.active) return reply.code(409).send({ error: 'Refresh the join code before guests join and before the show starts' });
+  const previousId = room.id;
+  let id;
+  do { id = String(crypto.randomInt(100000, 1000000)); } while (rooms.has(id));
+  rooms.delete(previousId); room.id = id; room.instance = crypto.randomUUID(); room.lastCommandId = 0;
+  rooms.set(id, room);
+  const token = issueToken({ role: 'operator', room: id, instance: room.instance });
+  const url = joinUrl(id, req);
+  const qr = await QRCode.toDataURL(url, { width: 280, margin: 1, color: { dark: '#07110f', light: '#ffffff' } });
+  // Invalidate operator sockets authenticated against the old room instance.
+  // The browser reconnects using the rotated token returned below.
+  setImmediate(() => { for (const ws of room.operators) ws.close(4001, 'Room code refreshed'); });
+  return { room: roomState(room), token, url, qr };
+});
 
 app.server.on('upgrade', (req, socket, head) => {
   const reject = (status, message) => socket.end(`HTTP/1.1 ${status} ${message}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
@@ -565,7 +610,7 @@ wss.on('connection', (ws) => {
         if (confirmed) { ws.confirmed = true; ws.reconnectToken = message.reconnectToken; ws.audienceIndex = room.audienceIndex++; ws.groupIndex = Number.isSafeInteger(reconnectClaims.groupIndex) ? reconnectClaims.groupIndex : null; room.audience.add(ws); }
         else { ws.confirmed = false; room.waiting.add(ws); }
       }
-      send(ws, { type: 'welcome', serverNow: serverNow(), audienceIndex: ws.audienceIndex ?? null, audienceSeed: ws.audienceSeed ?? null, groupIndex: ws.groupIndex ?? null, state: roomState(room) });
+      send(ws, { type: 'welcome', serverNow: serverNow(), audienceIndex: ws.audienceIndex ?? null, audienceSeed: ws.audienceSeed ?? null, groupIndex: ws.groupIndex ?? null, state: roomState(room, ws.groupIndex ?? null) });
       publishPresence(room);
       return;
     }
@@ -580,13 +625,13 @@ wss.on('connection', (ws) => {
     if (Object.keys(message).some((key) => !['type', 'testId', 'command', 'commandId', 'effect', 'rate', 'value', 'enabled', 'acknowledgedRisk', 'screenColor', 'accentColor', 'text', 'plan', 'groups', 'groupIndex'].includes(key))) return ws.close(1008, 'Unexpected message field');
     if (ws.role === 'audience' && message.type === 'confirm-sync') {
       if (Object.keys(message).some((key) => !['type', 'testId', 'groupIndex'].includes(key)) || !Number.isSafeInteger(message.testId) || (message.groupIndex !== undefined && message.groupIndex !== null && (!Number.isSafeInteger(message.groupIndex) || message.groupIndex < 0 || message.groupIndex >= ws.room.groups.length)) || (ws.room.groups.length === 0 && message.groupIndex !== undefined && message.groupIndex !== null)) return ws.close(1008, 'Invalid sync confirmation');
-      if (ws.confirmed) return send(ws, { type: 'joined', reconnectToken: ws.reconnectToken, groupIndex: ws.groupIndex ?? null, state: roomState(ws.room) });
+      if (ws.confirmed) return send(ws, { type: 'joined', reconnectToken: ws.reconnectToken, groupIndex: ws.groupIndex ?? null, state: roomState(ws.room, ws.groupIndex ?? null) });
       if (!ws.room.syncTest.active || message.testId !== ws.room.syncTest.testId) return send(ws, { type: 'error', message: 'Wait for the controller to start the sync test before confirming' });
       if (ws.room.groups.length && message.groupIndex === undefined) return send(ws, { type: 'error', message: 'Choose an audience section before confirming sync' });
       ws.room.waiting.delete(ws); ws.room.audience.add(ws); ws.confirmed = true; ws.audienceIndex = ws.room.audienceIndex++; ws.groupIndex = message.groupIndex ?? null;
       ws.reconnectToken = issueToken({ role: 'audience', room: ws.room.id, instance: ws.room.instance, session: crypto.randomUUID(), ...(ws.groupIndex === null ? {} : { groupIndex: ws.groupIndex }) }, Math.max(1, ws.room.expiresAt - Date.now()));
       if (ws.room.waiting.size === 0) ws.room.syncTest = { ...ws.room.syncTest, active: false, completed: true };
-      send(ws, { type: 'joined', reconnectToken: ws.reconnectToken, groupIndex: ws.groupIndex ?? null, state: roomState(ws.room) }); publishPresence(ws.room); return;
+      send(ws, { type: 'joined', reconnectToken: ws.reconnectToken, groupIndex: ws.groupIndex ?? null, state: roomState(ws.room, ws.groupIndex ?? null) }); publishPresence(ws.room); return;
     }
     if (ws.role === 'operator' && message.type === 'command') {
       if (!validateCommand(message)) return send(ws, { type: 'error', message: 'Invalid command structure', command: typeof message.command === 'string' ? message.command.slice(0, 32) : 'unknown', commandId: Number.isSafeInteger(message.commandId) ? message.commandId : null });
