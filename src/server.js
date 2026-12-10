@@ -183,11 +183,11 @@ const joinUrl = (id, request) => {
   const base = configuredBase?.origin || `${request.protocol === 'https' ? 'https' : 'http'}://${safeHost}`;
   return `${base}/join/${id}`;
 };
-const roomState = (room, groupIndex = null, joinedCounts = null, operatorView = false) => {
+const roomState = (room, groupIndex = null, joinedCounts = null, operatorView = false, includePlan = true) => {
   const sectionLook = groupIndex === null ? null : room.sectionEffects?.[groupIndex];
   const counts = joinedCounts || countAudienceGroups(room);
   const visibleSectionEffects = operatorView ? room.sectionEffects || {} : sectionLook ? { [groupIndex]: sectionLook } : {};
-  return { id: room.id, name: room.name, status: room.status, effect: sectionLook?.effect || room.effect, rate: sectionLook?.rate ?? room.rate, torchEnabled: room.torchEnabled, screenMode: room.screenMode, screenColor: sectionLook?.screenColor || room.screenColor, accentColor: sectionLook?.accentColor || room.accentColor, enhancedProtection: room.enhancedProtection, startedAt: room.startedAt, pausedAt: room.pausedAt, epoch: room.epoch, sequence: room.sequence, audience: room.audience.size, waiting: room.waiting.size, groups: room.groups.map((name, index) => ({ index, name, joined: counts[index] || 0 })), sectionEffects: visibleSectionEffects, syncTest: room.syncTest, marquee: room.marquee, showPlan: room.showPlan };
+  return { id: room.id, name: room.name, status: room.status, effect: sectionLook?.effect || room.effect, rate: sectionLook?.rate ?? room.rate, torchEnabled: room.torchEnabled, screenMode: room.screenMode, screenColor: sectionLook?.screenColor || room.screenColor, accentColor: sectionLook?.accentColor || room.accentColor, enhancedProtection: room.enhancedProtection, startedAt: room.startedAt, pausedAt: room.pausedAt, epoch: room.epoch, sequence: room.sequence, audience: room.audience.size, waiting: room.waiting.size, groups: room.groups.map((name, index) => ({ index, name, joined: counts[index] || 0 })), sectionEffects: visibleSectionEffects, syncTest: room.syncTest, marquee: room.marquee, ...(includePlan ? { showPlan: room.showPlan } : {}) };
 };
 function countAudienceGroups(room) {
   const counts = Array(room.groups.length).fill(0);
@@ -238,7 +238,7 @@ function roomFromSavedConfig(id, name, ownerSub, savedShowId, config = {}) {
     torchEnabled: true, screenMode: false,
     screenColor: colorsValid ? config.screenColor.toLowerCase() : '#25c3e8',
     accentColor: colorsValid ? config.accentColor.toLowerCase() : '#a855f7',
-    startedAt: 0, pausedAt: 0, epoch: 0, sequence: 0, lastCommandId: 0,
+    startedAt: 0, pausedAt: 0, epoch: 0, sequence: 0, lastCommandId: 0, lastAudiencePresenceAt: 0,
     expiresAt: Date.now() + 12 * 60 * 60 * 1000, audience: new Set(), waiting: new Set(), operators: new Set(), clockProbes: new Map(),
     audienceIndex: 0, groups, sectionEffects, syncTest: { active: false, completed: false, testId: 0, startedAt: 0 },
     marquee: typeof config.marquee === 'string' ? config.marquee.replace(/[<>]/g, '').trim().slice(0, 90) : '',
@@ -263,6 +263,29 @@ const sendEncoded = (ws, payload) => {
   if (ws.bufferedAmount > 1_048_576) { ws.close(1013, 'Slow client'); return; }
   ws.send(payload);
 };
+const clearPendingState = (ws) => {
+  clearTimeout(ws.stateFlushTimer);
+  ws.stateFlushTimer = null;
+  ws.pendingStatePayload = null;
+};
+const sendLatestState = (ws, payload) => {
+  if (ws.readyState !== WebSocket.OPEN) return;
+  if (ws.bufferedAmount > 1_048_576) { clearPendingState(ws); ws.close(1013, 'Slow client'); return; }
+  if (ws.bufferedAmount <= 65_536 && !ws.pendingStatePayload) { sendEncoded(ws, payload); return; }
+  ws.pendingStatePayload = payload;
+  if (ws.stateFlushTimer) return;
+  const flush = () => {
+    ws.stateFlushTimer = null;
+    if (ws.readyState !== WebSocket.OPEN) return clearPendingState(ws);
+    if (ws.bufferedAmount > 1_048_576) { clearPendingState(ws); ws.close(1013, 'Slow client'); return; }
+    if (ws.bufferedAmount > 65_536) { ws.stateFlushTimer = setTimeout(flush, 50); ws.stateFlushTimer.unref(); return; }
+    const latest = ws.pendingStatePayload;
+    ws.pendingStatePayload = null;
+    if (latest) sendEncoded(ws, latest);
+  };
+  ws.stateFlushTimer = setTimeout(flush, 50);
+  ws.stateFlushTimer.unref();
+};
 app.addHook('onSend', async (request, reply, payload) => {
   reply.header('Cache-Control', 'no-store');
   reply.header('X-Content-Type-Options', 'nosniff');
@@ -284,23 +307,28 @@ app.addHook('onSend', async (request, reply, payload) => {
 });
 function publish(room, type = 'state') {
   room.sequence++;
-  const joinedCounts = countAudienceGroups(room), payloads = new Map();
+  const joinedCounts = countAudienceGroups(room), payloads = new Map(), includePlan = ['show-plan', 'protection', 'sections-reset'].includes(type);
+  const sendAudienceState = type !== 'presence' || Date.now() - room.lastAudiencePresenceAt >= 5000;
   const publishTo = (ws, groupIndex, operator = false) => {
     const key = operator ? 'operator' : Number.isSafeInteger(groupIndex) ? `group:${groupIndex}` : 'unassigned';
     let payload = payloads.get(key);
     if (!payload) {
-      payload = JSON.stringify({ type, state: roomState(room, operator ? null : Number.isSafeInteger(groupIndex) ? groupIndex : null, joinedCounts, operator) });
+      payload = JSON.stringify({ type, state: roomState(room, operator ? null : Number.isSafeInteger(groupIndex) ? groupIndex : null, joinedCounts, operator, includePlan || operator) });
       payloads.set(key, payload);
     }
-    sendEncoded(ws, payload);
+    if (!operator && ['state', 'presence'].includes(type)) sendLatestState(ws, payload);
+    else { if (!operator) clearPendingState(ws); sendEncoded(ws, payload); }
   };
-  for (const ws of room.audience) publishTo(ws, ws.groupIndex);
-  for (const ws of room.waiting) publishTo(ws, ws.groupIndex);
+  if (sendAudienceState) {
+    if (type === 'presence') room.lastAudiencePresenceAt = Date.now();
+    for (const ws of room.audience) publishTo(ws, ws.groupIndex);
+    for (const ws of room.waiting) publishTo(ws, ws.groupIndex);
+  }
   for (const ws of room.operators) publishTo(ws, null, true);
 }
 function publishPresence(room) {
   if (room.presenceTimer) return;
-  room.presenceTimer = setTimeout(() => { room.presenceTimer = null; publish(room); }, 50);
+  room.presenceTimer = setTimeout(() => { room.presenceTimer = null; publish(room, 'presence'); }, 250);
   room.presenceTimer.unref();
 }
 function authenticate(req, reply) {
@@ -400,7 +428,7 @@ function applyCommand(room, message) {
     if (typeof message.text !== 'string') return { error: 'Message must be text' };
     room.marquee = message.text.replace(/[<>]/g, '').trim().slice(0, 90);
   } else return { error: 'Unknown command' };
-  publish(room, cmd === 'blackout' || cmd === 'stop' ? cmd : 'state');
+  publish(room, ['blackout', 'stop', 'show-plan', 'protection', 'sections-reset'].includes(cmd) ? cmd : 'state');
   return { ok: true };
 }
 
@@ -711,6 +739,7 @@ wss.on('connection', (ws) => {
   ws.on('error', () => {});
   ws.on('close', () => {
     clearTimeout(helloTimer);
+    clearPendingState(ws);
     if (ws.room && ws.role) {
       for (const [id, probe] of ws.room.clockProbes) if (probe.audience === ws || probe.operator === ws) ws.room.clockProbes.delete(id);
       if (ws.role === 'operator') ws.room.operators.delete(ws);
