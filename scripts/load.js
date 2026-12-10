@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import net from 'node:net';
 import { once } from 'node:events';
 import { WebSocket } from 'ws';
@@ -43,14 +44,15 @@ function connect(base, room, token) {
 }
 async function run(count) {
   const port = await freePort(), base = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, ['src/server.js'], { env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), MAX_AUDIENCE_PER_ROOM: '2000', PUBLIC_BASE_URL: base, NODE_ENV: 'test', LOG_LEVEL: 'error' }, stdio: 'ignore' });
+  const testAuthToken = randomBytes(32).toString('base64url');
+  const child = spawn(process.execPath, ['src/server.js'], { env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), MAX_AUDIENCE_PER_ROOM: '2000', PUBLIC_BASE_URL: base, NODE_ENV: 'test', LIGHTSYNC_TEST_AUTH_TOKEN: testAuthToken, LOG_LEVEL: 'error' }, stdio: 'ignore' });
   const clients = []; let operator;
   try {
     await waitReady(base, child);
     const serverStarted = performance.now();
     const baselineHealth = await (await fetch(`${base}/health`)).json();
     const createStart = performance.now();
-    const response = await fetch(`${base}/api/rooms`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: `Load ${count}` }) });
+    const response = await fetch(`${base}/api/rooms`, { method: 'POST', headers: { 'content-type': 'application/json', origin: base, authorization: `Bearer ${testAuthToken}` }, body: JSON.stringify({ name: `Load ${count}` }) });
     if (!response.ok) throw new Error(`Room creation failed: ${response.status}`);
     const { room, token } = await response.json();
     operator = connect(base, room.id, token); await operator.waitFor((m) => m.type === 'welcome');

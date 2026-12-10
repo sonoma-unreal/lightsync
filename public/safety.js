@@ -13,23 +13,23 @@ export const BEAT_EVENT_WINDOW_MS = 280;
 const BEAT_MAP_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 export const TORCH_EFFECTS = Object.freeze({
-  pulse:      { label: 'Pulse',        description: 'A soft, even beacon pulse.', pulses: 1, kind: 'pulse' },
-  doubleBeat: { label: 'Double beat', description: 'Two short pulses, then a breath.', pulses: 2, kind: 'double' },
-  heartbeat:  { label: 'Heartbeat',    description: 'A paired heartbeat rhythm.', pulses: 2, kind: 'heartbeat' },
-  beacon:     { label: 'Beacon',       description: 'A clear signal with a long dark interval.', pulses: 1, kind: 'beacon' },
-  siren:      { label: 'Siren sweep',  description: 'Alternating long and short torch bursts.', pulses: 2, kind: 'siren' },
-  wave:       { label: 'Stadium wave', description: 'A traveling pulse spreads across joined phones.', pulses: 1, kind: 'wave' },
-  ripple:     { label: 'Ripple',       description: 'Two traveling pulses ripple through the crowd.', pulses: 2, kind: 'ripple' },
-  sparkle:    { label: 'Sparkle',      description: 'Each phone twinkles at a different point in the shared cycle.', pulses: 1, kind: 'sparkle' },
-  twinkle:    { label: 'Twinkle',      description: 'A scattered, randomized constellation of brief pulses.', pulses: 1, kind: 'twinkle' },
-  comet:      { label: 'Comet',        description: 'A bright point travels from phone to phone.', pulses: 1, kind: 'comet' },
-  morse:      { label: 'Morse',        description: 'A three-tap signal pattern with a long rest.', pulses: 3, kind: 'morse' },
-  chase:      { label: 'Chase',        description: 'A crisp traveling chase across the audience.', pulses: 1, kind: 'chase' },
-  march:      { label: 'March',        description: 'A steady double-step for a team entrance.', pulses: 2, kind: 'march' },
-  stutter:    { label: 'Stutter',      description: 'Three quick taps; the fixed rate governor still applies.', pulses: 3, kind: 'stutter' },
-  crescendo:  { label: 'Crescendo',    description: 'A long torch hold followed by a measured release.', pulses: 1, kind: 'crescendo' },
+  pulse:      { label: 'Pulse',        description: 'A soft, even beacon pulse.', pulses: 1, minGapFraction: 1, kind: 'pulse' },
+  doubleBeat: { label: 'Double beat', description: 'Two short pulses, then a breath.', pulses: 2, minGapFraction: 0.32, kind: 'double' },
+  heartbeat:  { label: 'Heartbeat',    description: 'A paired heartbeat rhythm.', pulses: 2, minGapFraction: 0.18, kind: 'heartbeat' },
+  beacon:     { label: 'Beacon',       description: 'A clear signal with a long dark interval.', pulses: 1, minGapFraction: 1, kind: 'beacon' },
+  siren:      { label: 'Siren sweep',  description: 'Alternating long and short torch bursts.', pulses: 2, minGapFraction: 0.5, kind: 'siren' },
+  wave:       { label: 'Stadium wave', description: 'An audience-wide pulse staggered by randomized device timing.', pulses: 1, minGapFraction: 1, kind: 'wave' },
+  ripple:     { label: 'Ripple',       description: 'Paired pulses stagger across devices without needing a seating map.', pulses: 2, minGapFraction: 0.4, kind: 'ripple' },
+  sparkle:    { label: 'Sparkle',      description: 'Each phone twinkles at a different point in the shared cycle.', pulses: 1, minGapFraction: 0.28, kind: 'sparkle' },
+  twinkle:    { label: 'Twinkle',      description: 'A scattered, randomized constellation of brief pulses.', pulses: 1, minGapFraction: 0.84, kind: 'twinkle' },
+  comet:      { label: 'Comet',        description: 'Brief scattered lights that work without a seating map.', pulses: 1, minGapFraction: 1, kind: 'comet' },
+  morse:      { label: 'Morse',        description: 'A three-tap signal pattern with a long rest.', pulses: 3, minGapFraction: 0.18, kind: 'morse' },
+  chase:      { label: 'Chase',        description: 'A longer staggered pulse sequence independent of seat assignments.', pulses: 1, minGapFraction: 1, kind: 'chase' },
+  march:      { label: 'March',        description: 'A steady double-step for a team entrance.', pulses: 2, minGapFraction: 0.25, kind: 'march' },
+  stutter:    { label: 'Stutter',      description: 'Three measured taps; the fixed rate governor still applies.', pulses: 3, minGapFraction: 0.18, kind: 'stutter' },
+  crescendo:  { label: 'Crescendo',    description: 'A long torch hold followed by a measured release.', pulses: 1, minGapFraction: 1, kind: 'crescendo' },
   solid:      { label: 'Solid light', description: 'Hold the selected screen color; torches stay on while the cue runs.', pulses: 0, kind: 'solid' },
-  rapidSparkle:{ label:'Rapid sparkles',description:'A scattered crowd shimmer; each phone stays under the set flash cap.',pulses:1,kind:'rapidSparkle' },
+  rapidSparkle:{ label:'Rapid sparkles',description:'A scattered crowd shimmer; each phone stays under the set flash cap.',pulses:1,minGapFraction:0.22,kind:'rapidSparkle' },
 });
 
 export function clamp(value, min, max) {
@@ -42,13 +42,18 @@ export function maxRateForEffect(effect, enhancedProtection = true) {
   const spec = TORCH_EFFECTS[effect];
   if (!spec || spec.pulses === 0) return 0;
   const overallLimit = enhancedProtection ? ENHANCED_MAX_FLASHES_PER_SECOND : MAX_FLASHES_PER_SECOND;
-  return overallLimit / spec.pulses;
+  const minimumGap = 1000 / overallLimit;
+  // The device governor limits the gap between rising edges, not just the
+  // average pulse count. Include each pattern's closest intra-cycle spacing so
+  // the advertised timing does not request edges that the governor must drop.
+  const spacingLimit = (spec.minGapFraction || 1) * 1000 / (minimumGap * 1.05);
+  return Math.min(overallLimit / spec.pulses, spacingLimit);
 }
 
 export function normalizeTorchSettings(effect, rate, enhancedProtection = true) {
   const spec = TORCH_EFFECTS[effect] ? effect : 'pulse';
   const cap = maxRateForEffect(spec, enhancedProtection);
-  return { effect: spec, rate: cap ? clamp(rate, 0.25, cap) : 0, maxRate: cap };
+  return { effect: spec, rate: cap ? clamp(rate, Math.min(0.25, cap), cap) : 0, maxRate: cap };
 }
 
 // Beat times are quantized to 20 ms and delta-encoded into a two-digit
@@ -210,7 +215,7 @@ export function sampleTorch(state, serverTimeMs, audienceSeed = 0, audienceIndex
       case 'stutter': case 'morse': return elapsed < 55 || (elapsed >= 105 && elapsed < 160) || (elapsed >= 210 && elapsed < 265);
       case 'beacon': case 'crescendo': return elapsed < 160;
       case 'wave': case 'comet': case 'chase': {
-        const spread = (Math.max(0, audienceIndex) / Math.max(1, audienceTotal)) * 150;
+        const spread = hash01((audienceSeed | 0) ^ (state.beatIndex | 0)) * 150;
         return elapsed >= spread && elapsed < spread + 65;
       }
       case 'sparkle': case 'rapidSparkle': {
@@ -237,8 +242,7 @@ export function sampleTorch(state, serverTimeMs, audienceSeed = 0, audienceIndex
     case 'siren': return split([[0.02, 0.27], [0.52, 0.62]]);
     case 'wave':
     case 'ripple': {
-      const total = Math.max(1, audienceTotal);
-      const shift = (mod(audienceIndex, total) / total) * period;
+      const shift = hash01((audienceSeed | 0) ^ 0x51ed270b) * period * 0.8;
       const phase = mod(t - shift, period) / period;
       return spec.kind === 'wave' ? phase < 0.16 : phase < 0.1 || (phase >= 0.4 && phase < 0.5);
     }
@@ -264,20 +268,20 @@ export function sampleTorch(state, serverTimeMs, audienceSeed = 0, audienceIndex
     }
     case 'comet':
     case 'chase': {
-      const total = Math.max(1, audienceTotal);
-      const normalized = mod(t / period - audienceIndex / total, 1);
+      const normalized = mod(t / period - hash01((audienceSeed | 0) ^ 0x2c1b3c6d) * 0.8, 1);
       return spec.kind === 'comet' ? normalized < 0.12 : normalized < 0.18;
     }
-    case 'morse': return split([[0.02, 0.08], [0.14, 0.20], [0.26, 0.32]]);
+    case 'morse': return split([[0.02, 0.08], [0.20, 0.26], [0.38, 0.44]]);
     case 'march': return split([[0.03, 0.15], [0.28, 0.40]]);
-    case 'stutter': return split([[0.02, 0.09], [0.14, 0.21], [0.26, 0.33]]);
+    case 'stutter': return split([[0.02, 0.09], [0.20, 0.27], [0.38, 0.45]]);
     case 'crescendo': return basePhase < 0.58;
     default: return false;
   }
 }
 
 // Device-side backstop: at most three rising edges in any rolling second,
-// plus a minimum 333 ms gap. Falling edges always pass so Stop is immediate.
+// plus a 333 ms (or 667 ms in enhanced mode) minimum gap. Falling edges always
+// pass so Stop is immediate.
 export function createTorchGovernor() {
   let isOn = false;
   const risingEdges = [];

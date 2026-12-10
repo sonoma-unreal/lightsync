@@ -25,7 +25,7 @@ const MOOD_STYLES = ['pulse', 'ripple', 'wave', 'chase', 'crescendo', 'sparkle',
 // Analyze audio locally in 50 ms hops. A longer, Hann-windowed FFT gives the
 // detector better low-frequency resolution; spectral flux helps distinguish
 // actual attacks from sections that are simply loud.
-export function analyzeAudioBuffer(buffer, detection = {}) {
+function* analyzeAudioBufferSteps(buffer, detection = {}) {
   const durationMs = Math.round(buffer.duration * 1000);
   if (!Number.isFinite(durationMs) || durationMs < 1_000 || durationMs > 10 * 60 * 1000) throw new Error('Choose a track between 1 second and 10 minutes long');
   const frameMs = 50, hopSamples = Math.max(1, Math.round(buffer.sampleRate * frameMs / 1000));
@@ -93,6 +93,10 @@ export function analyzeAudioBuffer(buffer, detection = {}) {
       // out bass and midrange attacks.
       bandOnsets[name].push(bandFlux[name] / (channels.length * Math.sqrt(count)));
     }
+    // Yield often enough that the browser can paint and process input while
+    // analyzing long tracks. The synchronous wrapper below remains available
+    // for deterministic callers and existing tests.
+    if ((frame + 1) % 8 === 0) yield;
   }
   const envelopeFlux = envelope.map((value, index) => index ? Math.max(0, value - envelope[index - 1]) : 0);
   const normalized = Object.fromEntries(Object.entries(bandOnsets).map(([name, values]) => [name, normalizePositive(values)]));
@@ -103,6 +107,23 @@ export function analyzeAudioBuffer(buffer, detection = {}) {
   analysis.bpm = tempo.bpm; analysis.tempoConfidence = tempo.confidence;
   const beats = detectBeatTimes(analysis, detection);
   return { ...analysis, beatTimes: beats.times, beatStrengths: beats.strengths, beatMode: beats.mode };
+}
+
+export function analyzeAudioBuffer(buffer, detection = {}) {
+  const steps = analyzeAudioBufferSteps(buffer, detection);
+  let result;
+  do { result = steps.next(); } while (!result.done);
+  return result.value;
+}
+
+export async function analyzeAudioBufferAsync(buffer, detection = {}) {
+  const steps = analyzeAudioBufferSteps(buffer, detection);
+  let result;
+  do {
+    result = steps.next();
+    if (!result.done) await new Promise((resolve) => setTimeout(resolve, 0));
+  } while (!result.done);
+  return result.value;
 }
 
 export function estimateTempo(onsets, frameMs = 50) {

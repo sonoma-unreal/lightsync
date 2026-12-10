@@ -2,6 +2,9 @@ import { decodeBeatMap, decodeBeatStyles, TORCH_EFFECTS } from './safety.js';
 
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const effects = Object.entries(TORCH_EFFECTS).filter(([, item]) => item.pulses > 0);
+const BEAT_ROW_HEIGHT = 48, BEAT_LIST_OVERSCAN = 6;
+const downbeatCache = new WeakMap();
+function lowerBound(values, target) { let low = 0, high = values.length; while (low < high) { const middle = (low + high) >>> 1; if (values[middle] < target) low = middle + 1; else high = middle; } return low; }
 const hueColor = (h, s, v = 1) => { const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c, [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]; return `#${[r, g, b].map(value => Math.round((value + m) * 255).toString(16).padStart(2, '0')).join('')}`; };
 function colorHueSaturation(hex) { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min; let h = 0; if (d) h = max === r ? 60 * (((g - b) / d) % 6) : max === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4); return { h: (h + 360) % 360, s: max ? d / max : 0, v: max }; }
 let activePlan = null, activeAnalysis = null, lastTimelineAnalysis = null, activeUpdate = null, selectedIndex = 0, activePlaybackIndex = -1, activePlaybackTimeMs = null, scrubTimeMs = null, followPlayback = true, timelineZoom = 1, timelineStartMs = 0, lastTimelineDuration = 0, redraw = null, inspectorTab = 'properties', drag = null;
@@ -45,11 +48,13 @@ function drawTimeline(canvas, times, table, indices, playbackIndex = activePlayb
   } else { ctx.fillStyle = muted; ctx.fillText('LOAD AN AUDIO FILE TO SEE ITS WAVEFORM', left + 8, 61); }
 
   const detectedBeats = activeAnalysis?.beatTimes || [];
+  let downbeats = activeAnalysis && downbeatCache.get(activeAnalysis);
+  if (!downbeats) { downbeats = new Set(activeAnalysis?.beatThisDownbeats || []); if (activeAnalysis) downbeatCache.set(activeAnalysis, downbeats); }
   ctx.strokeStyle = light ? '#77766f' : '#c8c5bc'; ctx.fillStyle = light ? '#77766f' : '#c8c5bc';
-  for (let i = 0; i < detectedBeats.length; i++) { const at = detectedBeats[i]; if (at < startMs || at > endMs) continue; const x = xAt(at); ctx.globalAlpha = .2; ctx.beginPath(); ctx.moveTo(x + .5, 34); ctx.lineTo(x + .5, 80); ctx.stroke(); ctx.globalAlpha = i === 0 || activeAnalysis?.beatThisDownbeats?.includes(at) ? .95 : .62; ctx.fillRect(x - 1, 90, 2, 13); }
+  for (let i = lowerBound(detectedBeats, startMs); i < detectedBeats.length && detectedBeats[i] <= endMs; i++) { const at = detectedBeats[i], x = xAt(at); ctx.globalAlpha = .2; ctx.beginPath(); ctx.moveTo(x + .5, 34); ctx.lineTo(x + .5, 80); ctx.stroke(); ctx.globalAlpha = i === 0 || downbeats.has(at) ? .95 : .62; ctx.fillRect(x - 1, 90, 2, 13); }
   ctx.globalAlpha = 1;
 
-  let first = 0; while (first < times.length - 1 && times[first + 1] < startMs) first++;
+  const first = Math.max(0, lowerBound(times, startMs) - 1);
   for (let index = first; index < times.length && times[index] <= endMs; index++) {
     const time = times[index], next = times[index + 1] ?? duration, x = Math.max(left, xAt(time)), endX = Math.min(right, xAt(next)), blockW = Math.max(2, endX - x), style = styleAt(activePlan, index, table, indices), selected = index === selectedIndex, playing = index === playbackIndex;
     ctx.fillStyle = selected ? (light ? '#d5d2c9' : '#353430') : (light ? '#e3e2dc' : '#222220'); ctx.fillRect(x, 117, blockW, 40);
@@ -73,8 +78,12 @@ function updateStyles(index, field, value, table, indices) {
   const nextIndices = [...indices]; nextIndices[index] = id; activeUpdate(nextIndices.map(value => alphabet[value]).join(''), nextTable);
 }
 function renderBeatList(panel, times, table, indices) {
+  const firstVisible = Math.max(0, Math.floor(panel.scrollTop / BEAT_ROW_HEIGHT) - BEAT_LIST_OVERSCAN);
+  const visibleCount = Math.ceil(Math.max(panel.clientHeight, BEAT_ROW_HEIGHT * 8) / BEAT_ROW_HEIGHT) + BEAT_LIST_OVERSCAN * 2;
+  const lastVisible = Math.min(times.length, firstVisible + visibleCount);
   const fragment = document.createDocumentFragment();
-  for (let index = 0; index < times.length; index++) {
+  const topSpacer = document.createElement('div'); topSpacer.className = 'keyframe-list-spacer'; topSpacer.setAttribute('aria-hidden', 'true'); topSpacer.style.height = `${firstVisible * BEAT_ROW_HEIGHT}px`; fragment.append(topSpacer);
+  for (let index = firstVisible; index < lastVisible; index++) {
     const row = document.createElement('div'); row.className = `keyframe-row${index === selectedIndex ? ' selected' : ''}`; row.dataset.index = String(index);
     const select = document.createElement('button'); select.type = 'button'; select.className = 'keyframe-time'; select.textContent = `${String(index + 1).padStart(3, '0')} · ${(times[index] / 1000).toFixed(2)}s`; select.setAttribute('aria-label', `Select beat ${index + 1} at ${(times[index] / 1000).toFixed(2)} seconds`);
     const effect = document.createElement('select'); effect.className = 'keyframe-effect'; effect.setAttribute('aria-label', `Beat ${index + 1} light effect`); for (const [id, item] of effects) effect.append(new Option(item.label, id)); effect.value = styleAt(activePlan, index, table, indices).effect;
@@ -82,7 +91,10 @@ function renderBeatList(panel, times, table, indices) {
     select.onclick = () => { selectedIndex = index; followPlayback = false; renderKeyframeEditor(activePlan, activeUpdate, false, activeAnalysis); };
     effect.onchange = () => updateStyles(index, 'effect', effect.value, table, indices); color.onchange = () => updateStyles(index, 'screenColor', color.value, table, indices); row.append(select, effect, color); fragment.append(row);
   }
+  const bottomSpacer = document.createElement('div'); bottomSpacer.className = 'keyframe-list-spacer'; bottomSpacer.setAttribute('aria-hidden', 'true'); bottomSpacer.style.height = `${Math.max(0, times.length - lastVisible) * BEAT_ROW_HEIGHT}px`; fragment.append(bottomSpacer);
+  panel.setAttribute('aria-rowcount', String(times.length));
   panel.replaceChildren(fragment);
+  panel.onscroll = () => renderBeatList(panel, times, table, indices);
 }
 function renderKeyframeEditor(plan, onUpdate, resetSelection = true, analysis = null) {
   const shell = document.querySelector('#keyframe-editor'); if (!shell) return;
@@ -100,7 +112,7 @@ function renderKeyframeEditor(plan, onUpdate, resetSelection = true, analysis = 
   const selected = shell.querySelector('#selected-keyframe'), timeLabel = shell.querySelector('#keyframe-property-time'); selected.textContent = `BEAT ${String(selectedIndex + 1).padStart(2, '0')} · ${(times[selectedIndex] / 1000).toFixed(2)} s`; timeLabel.textContent = `At ${(times[selectedIndex] / 1000).toFixed(2)} s`;
   setTab(shell, inspectorTab); drawTimeline(canvas, times, table, indices); renderBeatList(list, times, table, indices); redraw = () => drawTimeline(canvas, times, table, indices);
   shell.querySelectorAll('[data-inspector-tab]').forEach(button => { button.onclick = () => setTab(shell, button.dataset.inspectorTab); });
-  const updateSelection = index => { selectedIndex = index; followPlayback = false; const style = styleAt(plan, index, table, indices), color = colorHueSaturation(style.screenColor), r = Math.max(1, wheel.clientWidth / 2 - 11); selected.textContent = `BEAT ${String(index + 1).padStart(2, '0')} · ${(times[index] / 1000).toFixed(2)} s`; timeLabel.textContent = `At ${(times[index] / 1000).toFixed(2)} s`; effectControl.value = style.effect; colorControl.value = style.screenColor; lightboxColor.value = style.screenColor; saturation.value = String(Math.round(color.s * 100)); brightness.value = String(Math.round(color.v * 100)); satOut.value = `${saturation.value}%`; brightOut.value = `${brightness.value}%`; marker.style.left = `calc(50% + ${Math.cos(color.h * Math.PI / 180) * r}px)`; marker.style.top = `calc(50% - ${Math.sin(color.h * Math.PI / 180) * r}px)`; setTab(shell, 'properties'); drawTimeline(canvas, times, table, indices); renderBeatList(list, times, table, indices); };
+  const updateSelection = index => { selectedIndex = index; followPlayback = false; const style = styleAt(plan, index, table, indices), color = colorHueSaturation(style.screenColor), r = Math.max(1, wheel.clientWidth / 2 - 11); selected.textContent = `BEAT ${String(index + 1).padStart(2, '0')} · ${(times[index] / 1000).toFixed(2)} s`; timeLabel.textContent = `At ${(times[index] / 1000).toFixed(2)} s`; effectControl.value = style.effect; colorControl.value = style.screenColor; lightboxColor.value = style.screenColor; saturation.value = String(Math.round(color.s * 100)); brightness.value = String(Math.round(color.v * 100)); satOut.value = `${saturation.value}%`; brightOut.value = `${brightness.value}%`; marker.style.left = `calc(50% + ${Math.cos(color.h * Math.PI / 180) * r}px)`; marker.style.top = `calc(50% - ${Math.sin(color.h * Math.PI / 180) * r}px)`; setTab(shell, 'properties'); drawTimeline(canvas, times, table, indices); if (index < list.scrollTop / BEAT_ROW_HEIGHT || index >= (list.scrollTop + list.clientHeight) / BEAT_ROW_HEIGHT) list.scrollTop = Math.max(0, index * BEAT_ROW_HEIGHT - list.clientHeight / 2); renderBeatList(list, times, table, indices); };
   effectControl.onchange = () => updateStyles(selectedIndex, 'effect', effectControl.value, table, indices); colorControl.onchange = () => updateStyles(selectedIndex, 'screenColor', colorControl.value, table, indices);
   canvas.onpointerdown = event => { if (event.button !== 0 && event.button !== 1) return; const rect = canvas.getBoundingClientRect(), x = event.clientX - rect.left, y = event.clientY - rect.top, left = Number(canvas.dataset.left), right = Number(canvas.dataset.right), start = Number(canvas.dataset.start), span = Number(canvas.dataset.span), pageStart = Number(canvas.dataset.pageStart), pageEnd = Number(canvas.dataset.pageEnd), timeAtX = Math.max(0, Math.min(plan.durationMs, start + ((x - left) / Math.max(1, right - left)) * span));
     if (event.button === 1 || event.shiftKey) { followPlayback = false; drag = { kind: 'pan', pointerId: event.pointerId, startX: x, startMs: start, span }; }

@@ -40,8 +40,11 @@ const accountStore = createAccountStore();
 await accountStore.initialize();
 if (!accountStore.persistent && process.env.NODE_ENV === 'production') app.log.warn('DATABASE_URL is not configured; account sessions and saved shows are temporary until the server restarts');
 app.addHook('onClose', async () => accountStore.close());
+const managedAccountCache = new Map();
+const managedAccountCacheTtlMs = 60_000;
 const wss = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: false });
 const rooms = new Map();
+let shuttingDown = false;
 const loopDelay = monitorEventLoopDelay({ resolution: 20 });
 loopDelay.enable();
 const serverNow = () => performance.now();
@@ -106,17 +109,45 @@ function hasSameOrigin(req) {
 }
 async function accountFromRequest(req) {
   const match = /^Bearer\s+([^\s]+)$/i.exec(String(req.headers.authorization || '').trim());
-  if (!match || !verifyManagedToken) return null;
+  if (!match) return null;
+  const testToken = process.env.NODE_ENV === 'test' ? process.env.LIGHTSYNC_TEST_AUTH_TOKEN : '';
+  if (testToken && ['127.0.0.1', '::1'].includes(req.ip)) {
+    const expected = Buffer.from(testToken), supplied = Buffer.from(match[1]);
+    if (expected.length === supplied.length && crypto.timingSafeEqual(expected, supplied)) {
+      return accountStore.syncManagedAccount({ sub: 'lightsync-load-test', email: 'load-test@local.invalid', name: 'Load test', emailVerified: true });
+    }
+  }
+  if (!verifyManagedToken) return null;
   const claims = await verifyManagedToken(match[1]);
   if (!claims || claims.emailVerified !== true || typeof claims.sub !== 'string' || typeof claims.email !== 'string') return null;
   const name = typeof claims.name === 'string' ? claims.name : '';
-  return accountStore.syncManagedAccount({
+  const profile = {
     sub: claims.sub,
     email: claims.email,
     name,
     firstName: name.split(/\s+/)[0] || '',
     emailVerified: claims.emailVerified,
+  };
+  const fingerprint = JSON.stringify([profile.email, profile.name, profile.firstName]), now = Date.now();
+  const cached = managedAccountCache.get(profile.sub);
+  if (cached?.fingerprint === fingerprint && cached.expiresAt > now) {
+    managedAccountCache.delete(profile.sub); managedAccountCache.set(profile.sub, cached);
+    return cached.pending ? cached.pending : { ...cached.account };
+  }
+  const entry = { fingerprint, expiresAt: Number.POSITIVE_INFINITY, pending: null, account: null };
+  entry.pending = accountStore.syncManagedAccount(profile).then((account) => {
+    entry.account = { ...account, legacyShowsMigrated: false, legacyMigrationRequired: false };
+    entry.expiresAt = Date.now() + managedAccountCacheTtlMs;
+    entry.pending = null;
+    if (managedAccountCache.get(profile.sub) === entry) managedAccountCache.set(profile.sub, entry);
+    return account;
+  }).catch((error) => {
+    if (managedAccountCache.get(profile.sub) === entry) managedAccountCache.delete(profile.sub);
+    throw error;
   });
+  managedAccountCache.set(profile.sub, entry);
+  while (managedAccountCache.size > 1000) managedAccountCache.delete(managedAccountCache.keys().next().value);
+  return entry.pending;
 }
 async function proxyNeonAuth(req, reply) {
   if (!managedAuthEnabled) return reply.code(503).send({ error: 'Managed authentication is not configured' });
@@ -152,10 +183,17 @@ const joinUrl = (id, request) => {
   const base = configuredBase?.origin || `${request.protocol === 'https' ? 'https' : 'http'}://${safeHost}`;
   return `${base}/join/${id}`;
 };
-const roomState = (room, groupIndex = null) => {
+const roomState = (room, groupIndex = null, joinedCounts = null, operatorView = false) => {
   const sectionLook = groupIndex === null ? null : room.sectionEffects?.[groupIndex];
-  return { id: room.id, name: room.name, status: room.status, effect: sectionLook?.effect || room.effect, rate: sectionLook?.rate ?? room.rate, torchEnabled: room.torchEnabled, screenMode: room.screenMode, screenColor: sectionLook?.screenColor || room.screenColor, accentColor: sectionLook?.accentColor || room.accentColor, enhancedProtection: room.enhancedProtection, startedAt: room.startedAt, pausedAt: room.pausedAt, epoch: room.epoch, sequence: room.sequence, audience: room.audience.size, waiting: room.waiting.size, groups: room.groups.map((name, index) => ({ index, name, joined: [...room.audience].filter((ws) => ws.groupIndex === index).length })), sectionEffects: room.sectionEffects || {}, syncTest: room.syncTest, marquee: room.marquee, showPlan: room.showPlan };
+  const counts = joinedCounts || countAudienceGroups(room);
+  const visibleSectionEffects = operatorView ? room.sectionEffects || {} : sectionLook ? { [groupIndex]: sectionLook } : {};
+  return { id: room.id, name: room.name, status: room.status, effect: sectionLook?.effect || room.effect, rate: sectionLook?.rate ?? room.rate, torchEnabled: room.torchEnabled, screenMode: room.screenMode, screenColor: sectionLook?.screenColor || room.screenColor, accentColor: sectionLook?.accentColor || room.accentColor, enhancedProtection: room.enhancedProtection, startedAt: room.startedAt, pausedAt: room.pausedAt, epoch: room.epoch, sequence: room.sequence, audience: room.audience.size, waiting: room.waiting.size, groups: room.groups.map((name, index) => ({ index, name, joined: counts[index] || 0 })), sectionEffects: visibleSectionEffects, syncTest: room.syncTest, marquee: room.marquee, showPlan: room.showPlan };
 };
+function countAudienceGroups(room) {
+  const counts = Array(room.groups.length).fill(0);
+  for (const ws of room.audience) if (Number.isSafeInteger(ws.groupIndex) && ws.groupIndex >= 0 && ws.groupIndex < counts.length) counts[ws.groupIndex]++;
+  return counts;
+}
 function savedRoomConfig(room) {
   return {
     effect: room.effect,
@@ -220,6 +258,11 @@ const send = (ws, data) => {
   if (ws.bufferedAmount > 1_048_576) { ws.close(1013, 'Slow client'); return; }
   ws.send(JSON.stringify(data));
 };
+const sendEncoded = (ws, payload) => {
+  if (ws.readyState !== WebSocket.OPEN) return;
+  if (ws.bufferedAmount > 1_048_576) { ws.close(1013, 'Slow client'); return; }
+  ws.send(payload);
+};
 app.addHook('onSend', async (request, reply, payload) => {
   reply.header('Cache-Control', 'no-store');
   reply.header('X-Content-Type-Options', 'nosniff');
@@ -241,9 +284,19 @@ app.addHook('onSend', async (request, reply, payload) => {
 });
 function publish(room, type = 'state') {
   room.sequence++;
-  for (const ws of room.audience) send(ws, { type, state: roomState(room, ws.groupIndex ?? null) });
-  for (const ws of room.waiting) send(ws, { type, state: roomState(room, ws.groupIndex ?? null) });
-  for (const ws of room.operators) send(ws, { type, state: roomState(room) });
+  const joinedCounts = countAudienceGroups(room), payloads = new Map();
+  const publishTo = (ws, groupIndex, operator = false) => {
+    const key = operator ? 'operator' : Number.isSafeInteger(groupIndex) ? `group:${groupIndex}` : 'unassigned';
+    let payload = payloads.get(key);
+    if (!payload) {
+      payload = JSON.stringify({ type, state: roomState(room, operator ? null : Number.isSafeInteger(groupIndex) ? groupIndex : null, joinedCounts, operator) });
+      payloads.set(key, payload);
+    }
+    sendEncoded(ws, payload);
+  };
+  for (const ws of room.audience) publishTo(ws, ws.groupIndex);
+  for (const ws of room.waiting) publishTo(ws, ws.groupIndex);
+  for (const ws of room.operators) publishTo(ws, null, true);
 }
 function publishPresence(room) {
   if (room.presenceTimer) return;
@@ -407,7 +460,7 @@ app.post('/api/account/shows/:id/continue', async (req, reply) => {
   const token = issueToken({ role: 'operator', room: room.id, instance: room.instance });
   const url = joinUrl(room.id, req);
   const qr = await QRCode.toDataURL(url, { width: 280, margin: 1, color: { dark: '#07110f', light: '#ffffff' } });
-  return { room: roomState(room), token, url, qr };
+  return { room: roomState(room, null, null, true), token, url, qr };
 });
 app.delete('/api/account/shows/:id', async (req, reply) => {
   const account = await accountFromRequest(req);
@@ -467,7 +520,7 @@ app.post('/api/rooms', async (req, reply) => {
   const token = issueToken({ role: 'operator', room: id, instance: room.instance });
   const url = joinUrl(id, req);
   const qr = await QRCode.toDataURL(url, { width: 280, margin: 1, color: { dark: '#07110f', light: '#ffffff' } });
-  return { room: roomState(room), token, url, qr };
+  return { room: roomState(room, null, null, true), token, url, qr };
 });
 app.get('/api/rooms/:id', async (req, reply) => {
   if (!limitPublicRoomLookup(req, reply)) return;
@@ -481,7 +534,7 @@ app.get('/api/rooms/:id', async (req, reply) => {
 });
 app.get('/api/operator/state', async (req, reply) => {
   const auth = authenticate(req, reply); if (!auth) return;
-  return { state: roomState(auth.room) };
+  return { state: roomState(auth.room, null, null, true) };
 });
 app.get('/api/operator/qr.svg', async (req, reply) => {
   const auth = authenticate(req, reply); if (!auth) return;
@@ -533,7 +586,7 @@ app.post('/api/operator/rotate-code', async (req, reply) => {
   // Invalidate operator sockets authenticated against the old room instance.
   // The browser reconnects using the rotated token returned below.
   setImmediate(() => { for (const ws of room.operators) ws.close(4001, 'Room code refreshed'); });
-  return { room: roomState(room), token, url, qr };
+  return { room: roomState(room, null, null, true), token, url, qr };
 });
 
 app.server.on('upgrade', (req, socket, head) => {
@@ -662,7 +715,7 @@ wss.on('connection', (ws) => {
       for (const [id, probe] of ws.room.clockProbes) if (probe.audience === ws || probe.operator === ws) ws.room.clockProbes.delete(id);
       if (ws.role === 'operator') ws.room.operators.delete(ws);
       else { ws.room.waiting.delete(ws); ws.room.audience.delete(ws); if (ws.room.waiting.size === 0 && ws.room.syncTest.active) ws.room.syncTest = { ...ws.room.syncTest, active: false, completed: true }; }
-      publishPresence(ws.room);
+      if (!shuttingDown) publishPresence(ws.room);
     }
   });
 });
@@ -690,12 +743,40 @@ const heartbeatTimer = setInterval(() => {
   }
 }, Math.min(1_000, Math.max(100, Math.floor(showLeaseMs / 4))));
 heartbeatTimer.unref();
-setInterval(() => {
+const roomExpiryTimer = setInterval(() => {
   const now = Date.now();
   for (const [id, room] of rooms) { if (room.expiresAt <= now) {
     room.status = 'idle'; room.torchEnabled = false; publish(room, 'ended');
     for (const ws of [...room.audience, ...room.waiting, ...room.operators]) ws.close(1000, 'Show expired');
     rooms.delete(id);
   } }
-}, 60_000).unref();
+}, 60_000);
+roomExpiryTimer.unref();
 await app.listen({ port, host });
+let shutdownPromise = null;
+function gracefulShutdown(signal) {
+  if (shutdownPromise) return shutdownPromise;
+  shutdownPromise = (async () => {
+    shuttingDown = true;
+    app.log.info({ signal }, 'LightSync shutting down');
+    clearInterval(heartbeatTimer);
+    clearInterval(roomExpiryTimer);
+    for (const room of rooms.values()) {
+      room.status = 'idle'; room.torchEnabled = false; room.epoch++;
+      if (room.presenceTimer) clearTimeout(room.presenceTimer);
+      publish(room, 'ended');
+    }
+    for (const ws of wss.clients) ws.close(1001, 'Server shutting down');
+    const forceCloseTimer = setTimeout(() => { for (const ws of wss.clients) ws.terminate(); }, 1_000);
+    forceCloseTimer.unref();
+    await Promise.allSettled([...rooms.values()].map((room) => room.saveQueue).filter(Boolean));
+    await Promise.all([app.close(), new Promise((resolve) => wss.close(resolve))]);
+    clearTimeout(forceCloseTimer);
+    loopDelay.disable();
+  })().catch((error) => {
+    app.log.error({ error: error.message, signal }, 'LightSync shutdown did not complete cleanly');
+  });
+  return shutdownPromise;
+}
+process.once('SIGTERM', () => { void gracefulShutdown('SIGTERM'); });
+process.once('SIGINT', () => { void gracefulShutdown('SIGINT'); });

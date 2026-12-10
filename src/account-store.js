@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
 import { Pool } from 'pg';
 
-const SESSION_COOKIE_MAX_AGE = 10 * 365 * 24 * 60 * 60;
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 const cleanAccount = (account) => {
   const name = String(account.name || '').trim().slice(0, 120);
@@ -31,11 +30,11 @@ export function createAccountStore({ databaseUrl = process.env.DATABASE_URL } = 
           email TEXT NOT NULL,
           name TEXT NOT NULL DEFAULT '',
           first_name TEXT NOT NULL DEFAULT '',
-            auth_provider TEXT NOT NULL DEFAULT 'google',
+          auth_provider TEXT NOT NULL DEFAULT 'google',
           created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
         );
-          ALTER TABLE lightsync_accounts ADD COLUMN IF NOT EXISTS auth_provider TEXT NOT NULL DEFAULT 'google';
+        ALTER TABLE lightsync_accounts ADD COLUMN IF NOT EXISTS auth_provider TEXT NOT NULL DEFAULT 'google';
         CREATE TABLE IF NOT EXISTS lightsync_account_sessions (
           token_hash CHAR(64) PRIMARY KEY,
           google_sub TEXT NOT NULL REFERENCES lightsync_accounts(google_sub) ON DELETE CASCADE,
@@ -218,5 +217,3 @@ export function createAccountStore({ databaseUrl = process.env.DATABASE_URL } = 
     },
   };
 }
-
-export { SESSION_COOKIE_MAX_AGE };
