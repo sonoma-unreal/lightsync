@@ -130,6 +130,10 @@ function addWindowBar(card) {
   bar.title = 'Drag to snap · hold Shift to place freely over other windows';
   bar.innerHTML = `<span class="workspace-window-title"></span><div class="workspace-window-controls"><button class="workspace-minimize" type="button" aria-label="Minimize ${label}" aria-expanded="true" title="Minimize">${ICONS.minimize}</button><button class="workspace-hide" type="button" aria-label="Close ${label}" title="Close window">${ICONS.close}</button></div>`;
   bar.querySelector('.workspace-window-title').textContent = label;
+  const cardPadding = getComputedStyle(card);
+  bar.style.setProperty('--workspace-bar-overhang-top', cardPadding.paddingTop);
+  bar.style.setProperty('--workspace-bar-overhang-left', cardPadding.paddingLeft);
+  bar.style.setProperty('--workspace-bar-overhang-right', cardPadding.paddingRight);
   bar.addEventListener('pointerdown', startDrag);
   bar.querySelector('.workspace-minimize').addEventListener('click', () => toggleMinimize(card));
   bar.querySelector('.workspace-hide').addEventListener('click', () => hideWindow(card));

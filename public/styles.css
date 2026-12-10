@@ -740,7 +740,7 @@ body.operator-page :is(input:not([type=color]):not([type=range]):not([type=check
 .operator-page .workspace-grid.is-dragging:before{background-image:radial-gradient(ellipse 280px 220px at var(--pointer-x) var(--pointer-y),color-mix(in srgb,var(--desk-action) 12%,transparent),transparent 78%);background-size:auto}
 .operator-page .workspace-window{border:1px solid color-mix(in srgb,var(--desk-line) 86%,transparent);border-radius:13px!important;background:linear-gradient(145deg,color-mix(in srgb,var(--desk-panel) 97%,#fff),var(--desk-panel));box-shadow:0 8px 25px #00000016;transition:transform .2s cubic-bezier(.2,.75,.25,1),border-color .2s,background .2s,box-shadow .2s;will-change:auto}
 .operator-page .workspace-window:not(.is-dragging-window):hover{border-color:color-mix(in srgb,var(--desk-action) 34%,var(--desk-line));box-shadow:0 13px 32px #00000022}
-.operator-page .workspace-windowbar{min-height:34px;height:34px;margin:0 0 15px;padding:0 0 0 4px;position:relative;top:auto;border-radius:12px 12px 0 0!important;border-bottom-color:color-mix(in srgb,var(--desk-line) 66%,transparent);background:color-mix(in srgb,var(--desk-panel) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.operator-page .workspace-windowbar{min-height:34px;height:34px;margin:calc(0px - var(--workspace-bar-overhang-top,18px)) calc(0px - var(--workspace-bar-overhang-right,18px)) 15px calc(0px - var(--workspace-bar-overhang-left,18px));padding:0 16px;position:relative;top:auto;border-radius:15px 15px 0 0!important;border-bottom-color:color-mix(in srgb,var(--desk-line) 66%,transparent);background:color-mix(in srgb,var(--desk-panel) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .operator-page .workspace-window-title{font:600 10px var(--font);letter-spacing:.02em;color:var(--desk-text)}
 .operator-page .workspace-minimize,.operator-page .workspace-hide{height:33px;border-radius:9px}
 .operator-page .workspace-minimize:hover{background:color-mix(in srgb,var(--desk-action) 12%,transparent);color:var(--desk-text)}
@@ -752,7 +752,7 @@ body.operator-page :is(input:not([type=color]):not([type=range]):not([type=check
 .operator-page[data-theme=light] .workspace-window{box-shadow:0 8px 25px #1c1b1710}
 .operator-page[data-theme=light] .workspace-window:not(.is-dragging-window):hover{box-shadow:0 13px 32px #1c1b1718}
 @media(max-width:860px){.operator-page .workspace-grid{gap:11px}.operator-page .show-workspace{padding:6px}}
-@media(max-width:600px){.operator-page .desk-pane-heading{margin-top:18px}.operator-page .workspace-windowbar{height:31px;min-height:31px;margin:0 0 13px;padding-left:4px;border-radius:11px 11px 0 0!important}.operator-page .workspace-minimize,.operator-page .workspace-hide{height:30px}.operator-page .workspace-window{border-radius:12px!important}.operator-page .show-workspace:has(.is-free-window){min-height:calc(100svh + 360px)}}
+@media(max-width:600px){.operator-page .desk-pane-heading{margin-top:18px}.operator-page .workspace-windowbar{height:31px;min-height:31px;margin:calc(0px - var(--workspace-bar-overhang-top,14px)) calc(0px - var(--workspace-bar-overhang-right,14px)) 13px calc(0px - var(--workspace-bar-overhang-left,14px));padding-inline:14px;border-radius:11px 11px 0 0!important}.operator-page .workspace-minimize,.operator-page .workspace-hide{height:30px}.operator-page .workspace-window{border-radius:12px!important}.operator-page .show-workspace:has(.is-free-window){min-height:calc(100svh + 360px)}}
 @media(prefers-reduced-motion:reduce){.operator-page .desk-pane:not(.hidden){animation:none}.operator-page .desk-step,.operator-page .workspace-window{transition:none!important}}
 
 /* Pointer-responsive glass motion for workspace windows. */
@@ -942,7 +942,7 @@ body.operator-page :is(input:not([type=color]):not([type=range]):not([type=check
 /* The join card becomes a two-column layout on narrow screens. Keep injected window chrome in its own full-width row. */
 @media(max-width:860px){
   .operator-page .join-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,.7fr);align-items:start;column-gap:12px;row-gap:8px}
-  .operator-page .join-card>.workspace-windowbar{grid-column:1/-1;grid-row:1;position:relative!important;top:auto!important;width:auto;margin:0 0 8px;padding:0 0 8px}
+  .operator-page .join-card>.workspace-windowbar{grid-column:1/-1;grid-row:1;position:relative!important;top:auto!important;width:auto;margin:calc(0px - var(--workspace-bar-overhang-top,18px)) calc(0px - var(--workspace-bar-overhang-right,18px)) 8px calc(0px - var(--workspace-bar-overhang-left,18px));padding:0 16px 8px}
   .operator-page .join-card>.eyebrow{grid-column:1;grid-row:2}
   .operator-page .join-card>h2{grid-column:1;grid-row:3}
   .operator-page .join-card>.muted{grid-column:1;grid-row:4}
@@ -1009,7 +1009,7 @@ body.operator-page :is(input:not([type=color]):not([type=range]):not([type=check
 @media(max-width:600px){
   .operator-page .workspace-grid{grid-template-columns:minmax(0,1fr)!important;min-width:0;overflow:visible}
   .operator-page .workspace-window,.operator-page .workspace-window.is-free-window,.operator-page .workspace-window.is-resized-window{position:relative!important;inset:auto!important;left:auto!important;top:auto!important;width:100%!important;max-width:100%!important;height:auto!important;min-width:0!important;grid-column:1/-1!important;transform:none!important;margin:0!important}
-  .operator-page .workspace-windowbar{width:100%;min-width:0;gap:4px;padding:0 0 7px;margin:0 0 10px;border-radius:0!important;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .operator-page .workspace-windowbar{width:auto;min-width:0;gap:4px;padding:0 14px 7px;margin:calc(0px - var(--workspace-bar-overhang-top,14px)) calc(0px - var(--workspace-bar-overhang-right,14px)) 10px calc(0px - var(--workspace-bar-overhang-left,14px));border-radius:0!important;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
   .operator-page .workspace-window-title{font-size:9px;letter-spacing:.55px}
   .operator-page .workspace-window-controls{flex:none;margin-left:auto}
   .operator-page .workspace-minimize,.operator-page .workspace-hide{width:36px;min-width:36px;height:34px}
