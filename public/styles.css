@@ -609,14 +609,11 @@ body{font-family:var(--font);font-weight:400;font-synthesis:none}
 .beat-template-panel{margin:12px 0;padding:10px 11px;border:1px solid var(--desk-line);background:var(--desk-panel)}
 .beat-template-panel>.section-title{margin-bottom:8px;color:var(--desk-muted)}
 .beat-template-panel .palette-presets{grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:5px;max-width:1000px}
-.beat-template-panel .custom-color-open{width:auto;min-width:150px;margin-top:7px}
 .operator-page .track-transport{display:grid;grid-template-columns:auto minmax(105px,1fr) auto;align-items:center;gap:4px;min-width:0}
 .operator-page .track-transport .button{min-width:0;min-height:38px;padding:7px 9px;font-size:9px;white-space:nowrap}
 .operator-page .track-transport #preview-track{font-weight:600}
 .operator-page .track-tools #build-cues{min-height:38px;padding-inline:11px;font-size:9px}
-.operator-page .palette-presets button.selected,.operator-page .custom-color-open.selected{border-color:#d0cdc3;box-shadow:0 0 0 1px #d0cdc355}
-.operator-page .custom-color-open{width:100%;margin-top:6px;padding:6px 8px;border:1px solid var(--desk-line);background:var(--desk-raised);color:var(--desk-text);font:8px var(--mono);text-align:left;text-transform:uppercase;cursor:pointer}
-.operator-page .custom-color-open:hover{border-color:var(--desk-muted);background:var(--desk-panel)}
+.operator-page .palette-presets button.selected{border-color:#d0cdc3;box-shadow:0 0 0 1px #d0cdc355}
 .timeline-view-tools{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .timeline-view-tools button{min-width:27px;height:25px;padding:0 7px;border:1px solid var(--desk-line);background:var(--desk-raised);color:var(--desk-text);font:9px var(--mono);text-transform:uppercase;cursor:pointer}
 .timeline-view-tools button:hover{background:var(--desk-text);color:var(--desk-bg)}
@@ -908,41 +905,21 @@ body.operator-page :is(input:not([type=color]):not([type=range]):not([type=check
 .operator-page .workspace-grid [data-resize-edge="ne"],.operator-page .workspace-grid [data-resize-edge="nw"]{top:35px;width:13px;height:13px}
 .operator-page .workspace-grid [data-resize-edge="se"],.operator-page .workspace-grid [data-resize-edge="sw"]{bottom:0;width:14px;height:14px}
 .operator-page .workspace-windowbar .workspace-hide,.operator-page .workspace-windowbar .workspace-minimize{position:relative;z-index:40}
-.operator-page .workspace-window.custom-effect-maker-card{grid-column:span 8!important;container-type:inline-size}
 .operator-page .workspace-window.color-palette-card{grid-column:span 4!important}
 .operator-page .workspace-add-button{position:static;z-index:2;width:38px;height:36px;flex:none;box-shadow:none}
 .operator-page .workspace-add-button:hover{transform:translateY(-1px);box-shadow:0 5px 14px #0003}
-.operator-page .custom-effect-maker-card :is(.custom-effect-step-form,.custom-effect-step-controls){min-width:0}
-.operator-page .custom-effect-step-form>* ,.operator-page .custom-effect-step-controls>*{min-width:0}
-.operator-page .custom-effect-maker-card :is(input,select,button),.operator-page .color-palette-card :is(input,select,button),.controller-preferences-dialog :is(input,select,button){border-radius:9px}
-.operator-page .custom-effect-maker-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.operator-page .custom-effect-maker-heading h3,.operator-page .color-palette-card h3{margin:5px 0;font-size:19px}
-.operator-page .custom-effect-maker-heading p,.operator-page .color-palette-card>.small-copy{color:var(--desk-muted);max-width:70ch}
-.operator-page .custom-effect-save-row,.operator-page .custom-effect-maker-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
-.operator-page .custom-effect-save-row input,.operator-page .custom-effect-save-row select{min-width:150px;flex:1}
-.operator-page .custom-effect-step-form{display:grid;grid-template-columns:minmax(150px,1.4fr) 78px 78px minmax(140px,1fr) minmax(110px,.8fr) auto;align-items:end;gap:10px;padding:14px;border:1px solid var(--desk-line);border-radius:12px;background:color-mix(in srgb,var(--desk-panel) 86%,transparent)}
-.operator-page .custom-effect-step-form label{display:grid;gap:6px;color:var(--desk-muted);font-size:11px}
-.operator-page .custom-effect-step-form input[type=color]{width:100%;height:34px;padding:3px;border:1px solid var(--desk-line);background:var(--desk-panel)}
-.operator-page .custom-effect-step-form output{display:block;color:var(--desk-text);font:11px var(--mono)}
-.operator-page .custom-effect-step-form input[type=range]{width:100%}
-.operator-page #custom-effect-timeline{display:grid;gap:10px;margin:16px 0;padding:0;list-style:none}
-.operator-page .custom-effect-step{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px;border:1px solid var(--desk-line);border-radius:12px;background:var(--desk-raised)}
-.operator-page .custom-effect-step-controls{display:grid;grid-template-columns:minmax(130px,1.3fr) 72px 72px minmax(130px,1fr) minmax(110px,.8fr);gap:9px;align-items:end}
-.operator-page .custom-effect-step-controls label,.operator-page .theme-color-fields label{display:grid;gap:6px;color:var(--desk-muted);font-size:11px}
-.operator-page .custom-effect-step-controls input[type=color],.operator-page .theme-color-fields input[type=color]{width:100%;height:34px;padding:3px;border:1px solid var(--desk-line);background:var(--desk-panel)}
-.operator-page .custom-effect-step-actions{display:flex;gap:5px}
-.operator-page .custom-effect-step-actions button{width:32px;height:32px;border:1px solid var(--desk-line);background:var(--desk-panel);color:var(--desk-text)}
-.operator-page .custom-effect-step-number{color:var(--desk-action);font:12px var(--mono)}
-.operator-page .custom-effect-maker-actions,.operator-page .custom-effect-maker-footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.operator-page .custom-effect-maker-footer{justify-content:space-between;margin-top:14px;padding-top:14px;border-top:1px solid var(--desk-line)}
+.operator-page .color-palette-card :is(input,select,button),.controller-preferences-dialog :is(input,select,button){border-radius:9px}
+.operator-page .color-palette-card h3{margin:5px 0;font-size:19px}
+.operator-page .color-palette-card>.small-copy{color:var(--desk-muted);max-width:70ch}
+.operator-page .theme-color-fields label{display:grid;gap:6px;color:var(--desk-muted);font-size:11px}
+.operator-page .theme-color-fields input[type=color]{width:100%;height:34px;padding:3px;border:1px solid var(--desk-line);background:var(--desk-panel)}
 .operator-page .color-palette-card .palette-presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px}
 .operator-page .color-palette-card .custom-color-fields,.operator-page .theme-color-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
 .operator-page .theme-save-row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .operator-page .theme-save-row :is(input,select){min-width:140px;flex:1}
 .controller-preferences-dialog .preference-choice-row{display:flex;gap:8px;flex-wrap:wrap}
 .controller-preferences-dialog [data-theme-choice][aria-pressed="true"]{border-color:var(--desk-action);box-shadow:0 0 0 2px color-mix(in srgb,var(--desk-action) 22%,transparent)}
-@media(max-width:860px){.operator-page .custom-effect-step-form{grid-template-columns:repeat(2,minmax(0,1fr))}.operator-page .custom-effect-step-form>button{grid-column:1/-1}}
-@media(max-width:720px){.operator-page .custom-effect-step{grid-template-columns:30px minmax(0,1fr)}.operator-page .custom-effect-step-controls{grid-column:2;grid-template-columns:repeat(2,minmax(0,1fr))}.operator-page .custom-effect-step-actions{grid-column:2}.operator-page .workspace-grid [data-resize-edge="e"],.operator-page .workspace-grid [data-resize-edge="w"]{top:38px}}
+@media(max-width:720px){.operator-page .workspace-grid [data-resize-edge="e"],.operator-page .workspace-grid [data-resize-edge="w"]{top:38px}}
 /* The join card becomes a two-column layout on narrow screens. Keep injected window chrome in its own full-width row. */
 @media(max-width:860px){
   .operator-page .join-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,.7fr);align-items:start;column-gap:12px;row-gap:8px}
@@ -957,8 +934,6 @@ body.operator-page :is(input:not([type=color]):not([type=range]):not([type=check
   .operator-page .join-card>.qr-actions{grid-column:1/-1;grid-row:8}
 }
 @media(max-width:450px){.operator-page .join-card{grid-template-columns:minmax(0,1fr) 112px}.operator-page .join-card>.qr-image{width:112px;height:112px}}
-@container (max-width: 920px){.operator-page .custom-effect-step-form{grid-template-columns:repeat(3,minmax(0,1fr))}.operator-page .custom-effect-step-controls{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@container (max-width: 620px){.operator-page .custom-effect-step-form{grid-template-columns:repeat(2,minmax(0,1fr))}.operator-page .custom-effect-step-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.operator-page .custom-effect-step-form>button{grid-column:1/-1}}
 
 /* Section based crowd preview and clearer show controls. */
 .operator-page .section-crowd-previews{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
@@ -987,10 +962,6 @@ body.operator-page :is(input:not([type=color]):not([type=range]):not([type=check
 .controller-preferences-dialog .preference-choice-row [data-workspace-mode][aria-pressed=true]{border-color:var(--desk-action);box-shadow:0 0 0 2px color-mix(in srgb,var(--desk-action) 22%,transparent)}
 @media(max-width:640px){.operator-page .section-target-row{align-items:stretch;flex-wrap:wrap}.operator-page .section-target-row #reset-sections{margin-left:0;width:100%}.operator-page .join-card #refresh-room-code,.operator-page .join-card #room-code-note{grid-column:1/-1}}
 
-.operator-page .custom-effect-visual{display:flex;gap:5px;min-height:54px;margin:12px 0 4px;padding:7px;overflow-x:auto;border:1px solid var(--desk-line,#363632);border-radius:12px;background:var(--desk-bg,#090909);background-image:linear-gradient(to right,transparent 49.8%,#ffffff0d 50%,transparent 50.2%);background-size:96px 100%}
-.operator-page .custom-effect-clip{display:flex;flex:1 0 110px;min-width:110px;flex-direction:column;justify-content:center;gap:4px;padding:7px 9px;border:1px solid color-mix(in srgb,var(--clip-primary) 52%,var(--desk-line));border-radius:8px;background:linear-gradient(120deg,color-mix(in srgb,var(--clip-primary) 23%,var(--desk-raised)),color-mix(in srgb,var(--clip-accent) 15%,var(--desk-raised)));color:var(--desk-text);text-align:left}
-.operator-page .custom-effect-clip span{font:9px var(--mono,monospace);color:var(--desk-muted)}
-.operator-page .custom-effect-clip.is-selected{outline:2px solid var(--desk-action);outline-offset:1px}
 
 /* Keep the setup panel to one divider when the saved show library is visible. */
 .operator-page .setup-entry:has(#saved-show-library:not(.hidden)) .setup-entry-heading{padding-bottom:0;border-bottom:0}
@@ -1020,16 +991,6 @@ body.operator-page :is(input:not([type=color]):not([type=range]):not([type=check
   .operator-page .workspace-resize-handle,.operator-page .workspace-size-readout{display:none!important}
   .operator-page .color-palette-card .palette-presets{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-.operator-page .custom-effect-step.is-selected{border-color:var(--desk-action)}
-
-/* Give the custom effect editor enough room for labels and controls to wrap. */
-.operator-page .custom-effect-maker-card{min-width:0;overflow:visible}
-.operator-page .custom-effect-maker-heading,.operator-page .custom-effect-save-row,.operator-page .custom-effect-step-form,.operator-page .custom-effect-step,.operator-page .custom-effect-maker-footer{min-width:0;max-width:100%}
-.operator-page .custom-effect-step-form label,.operator-page .custom-effect-step-controls label{min-width:0;overflow-wrap:anywhere}
-.operator-page .custom-effect-step-form input,.operator-page .custom-effect-step-form select,.operator-page .custom-effect-step-controls input,.operator-page .custom-effect-step-controls select{max-width:100%;min-width:0}
-.operator-page .custom-effect-step-form output{white-space:normal;overflow-wrap:anywhere}
-.operator-page .custom-effect-maker-footer p{min-width:0;flex:1 1 220px;overflow-wrap:anywhere}
-.operator-page .custom-effect-maker-footer button{flex:0 1 auto;white-space:normal}
 .palette-editor-dialog{width:min(620px,calc(100vw - 28px));max-height:min(82vh,760px);overflow:auto;padding:24px;border:1px solid var(--desk-line);border-radius:18px;background:color-mix(in srgb,var(--desk-panel) 90%,transparent);color:var(--desk-text);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 28px 90px #0009}
 .palette-editor-dialog::backdrop{background:#050608a8;backdrop-filter:blur(8px)}
 .palette-editor-dialog form{display:grid;gap:14px}.palette-editor-dialog header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--desk-line);padding-bottom:12px}.palette-editor-dialog h2{margin:4px 0}.palette-editor-dialog label{display:grid;gap:7px;font-size:12px;color:var(--desk-muted)}.palette-editor-dialog input{min-height:42px;padding:9px 12px;border:1px solid var(--desk-line);border-radius:10px;background:var(--desk-bg);color:var(--desk-text)}
@@ -1063,3 +1024,37 @@ body:has(.controller-preferences-dialog[open]){overflow:hidden;overscroll-behavi
 .controller-preferences-dialog{overflow:hidden}
 .controller-preferences-dialog form{display:block;box-sizing:border-box;width:min(100%,1060px);height:100%;min-height:0;max-height:100%;margin:0 auto;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 .controller-preferences-dialog header{box-sizing:border-box;width:100%}
+/* Palette swatches are circular and controls sit comfortably inside the panel. */
+.operator-page .color-palette-card{padding:24px;overflow:visible}
+.operator-page .color-palette-card .palette-presets{gap:12px;padding:4px}
+.operator-page .color-palette-card .palette-presets button{min-height:58px;padding:10px 12px 10px 58px}
+.operator-page .color-palette-card .palette-presets button:before,.operator-page .color-palette-card .palette-presets button:after{width:26px;height:26px;clip-path:none;border-radius:50%;box-shadow:0 2px 8px #0006}
+.operator-page .color-palette-card .palette-presets button:before{left:14px}
+.operator-page .color-palette-card .palette-presets button:after{left:31px}
+.operator-page .color-palette-card .screen-colors{gap:14px;margin:16px 4px 4px}
+.operator-page .color-palette-card .screen-colors label{gap:8px}
+
+/* Keep panel chrome close to Windows caption controls and preserve a clean drag surface. */
+.operator-page .workspace-windowbar{display:flex;align-items:stretch;gap:0;height:40px;min-height:40px;margin:calc(0px - var(--workspace-bar-overhang-top,18px)) calc(0px - var(--workspace-bar-overhang-right,18px)) 14px calc(0px - var(--workspace-bar-overhang-left,18px));padding:0;position:relative;top:auto;overflow:visible!important;border-radius:15px 15px 0 0!important;border-bottom:1px solid color-mix(in srgb,var(--desk-line) 82%,transparent);background:var(--desk-panel);backdrop-filter:none;-webkit-backdrop-filter:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.operator-page .workspace-windowbar:active{cursor:grabbing}
+.operator-page .workspace-window-title{display:flex;align-items:center;min-width:0;padding:0 14px;overflow:hidden;color:var(--desk-text);font:500 12px "Segoe UI",var(--font);letter-spacing:0;text-overflow:ellipsis;white-space:nowrap}
+.operator-page .workspace-window-controls{display:flex;align-items:stretch;align-self:stretch;flex:none;gap:0;margin:0 0 0 auto;position:relative;z-index:40}
+.operator-page .workspace-windowbar .workspace-minimize,.operator-page .workspace-windowbar .workspace-hide{display:grid;place-items:center;flex:none;width:46px;min-width:46px;height:39px;margin:0;padding:0;border:0;border-radius:0!important;background:transparent;color:var(--desk-text);cursor:pointer;touch-action:manipulation;transition:background-color .12s ease,color .12s ease}
+.operator-page .workspace-windowbar .workspace-minimize svg,.operator-page .workspace-windowbar .workspace-hide svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:square;stroke-linejoin:miter}
+.operator-page .workspace-windowbar .workspace-minimize:hover{background:color-mix(in srgb,var(--desk-text) 12%,transparent);color:var(--desk-text)}
+.operator-page .workspace-windowbar .workspace-hide:hover{background:#c42b1c;color:#fff}
+.operator-page .workspace-windowbar .workspace-minimize:focus-visible,.operator-page .workspace-windowbar .workspace-hide:focus-visible{outline:2px solid var(--desk-action);outline-offset:-3px}
+.operator-page .workspace-grid .workspace-resize-handle{position:absolute;z-index:15;display:block;padding:0;border:0;border-radius:0;background:transparent!important;box-shadow:none!important;color:transparent;opacity:0!important;transition:none;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+.operator-page .workspace-grid .workspace-resize-handle:hover,.operator-page .workspace-grid .workspace-resize-handle:active,.operator-page .workspace-grid .workspace-window.is-resizing-window .workspace-resize-handle{background:transparent!important;box-shadow:none!important;opacity:0!important}
+.operator-page .workspace-grid .workspace-resize-handle:before,.operator-page .workspace-grid .workspace-resize-handle:after{display:none!important;content:none!important}
+.operator-page .workspace-grid .workspace-resize-handle svg{opacity:0!important}
+.operator-page .workspace-grid .workspace-resize-handle:focus-visible{opacity:1!important;outline:2px solid var(--desk-action);outline-offset:-3px}
+.operator-page .workspace-grid [data-resize-edge="n"]{top:38px;right:20px;left:20px;width:auto;height:8px;cursor:ns-resize}
+.operator-page .workspace-grid [data-resize-edge="s"]{top:auto;right:16px;bottom:0;left:16px;width:auto;height:12px;cursor:ns-resize}
+.operator-page .workspace-grid [data-resize-edge="w"]{top:50px;right:auto;bottom:14px;left:0;width:12px;height:auto;cursor:ew-resize}
+.operator-page .workspace-grid [data-resize-edge="e"]{top:50px;right:0;bottom:14px;left:auto;width:12px;height:auto;cursor:ew-resize}
+.operator-page .workspace-grid [data-resize-edge="nw"]{top:38px;right:auto;bottom:auto;left:0;width:16px;height:16px;cursor:nwse-resize}
+.operator-page .workspace-grid [data-resize-edge="ne"]{top:38px;right:0;bottom:auto;left:auto;width:16px;height:16px;cursor:nesw-resize}
+.operator-page .workspace-grid [data-resize-edge="sw"]{top:auto;right:auto;bottom:0;left:0;width:16px;height:16px;cursor:nesw-resize}
+.operator-page .workspace-grid [data-resize-edge="se"]{top:auto;right:0;bottom:0;left:auto;width:16px;height:16px;cursor:nwse-resize}
+@media(max-width:600px){.operator-page .workspace-windowbar{height:36px;min-height:36px;margin:calc(0px - var(--workspace-bar-overhang-top,14px)) calc(0px - var(--workspace-bar-overhang-right,14px)) 12px calc(0px - var(--workspace-bar-overhang-left,14px));padding:0;border-radius:12px 12px 0 0!important}.operator-page .workspace-window-title{padding-inline:12px}.operator-page .workspace-windowbar .workspace-minimize,.operator-page .workspace-windowbar .workspace-hide{width:40px;min-width:40px;height:35px}.operator-page .workspace-grid .workspace-resize-handle{display:none!important}}

@@ -29,7 +29,7 @@ addWindowButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d
 const addWindowDialog = document.createElement('dialog');
 addWindowDialog.className = 'add-window-dialog';
 addWindowDialog.setAttribute('aria-labelledby', 'add-window-title');
-addWindowDialog.innerHTML = '<header><div><div class="eyebrow">WORKSPACE</div><h2 id="add-window-title">Open a panel</h2></div><button class="square-icon" value="close" formmethod="dialog" aria-label="Close panel picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button></header><p>Choose a panel to reveal it and jump to its workspace. Drag a title bar to reorder panels, or hold Shift while dragging to place one freely. Resize from an edge or corner. Right-click a panel to hide it.</p><div class="add-window-options"><button type="button" data-add-window="sync-check"><strong>Sync check</strong><small>Manage the audience timing test.</small></button><button type="button" data-add-window="join-code"><strong>Room code &amp; QR</strong><small>Share the room with guests.</small></button><button type="button" data-add-window="effect-library"><strong>Effects library</strong><small>Choose and preview built-in looks.</small></button><button type="button" data-add-window="custom-effects"><strong>Custom effects</strong><small>Compose and save timed light sequences.</small></button><button type="button" data-add-window="color-palette"><strong>Color palette</strong><small>Choose colors for live lighting and cue designs.</small></button><button type="button" data-add-window="cue-sheet"><strong>Songs &amp; beat cues</strong><small>Upload audio, analyze rhythm, and create a light score.</small></button><button type="button" data-add-window="keyframe-timeline"><strong>Keyframe timeline</strong><small>Arrange light changes along detected beats.</small></button><button type="button" data-add-window="crowd-preview"><strong>Audience preview</strong><small>Preview the selected show output.</small></button><button type="button" data-add-window="show-controls"><strong>Live controls</strong><small>Transport, output and audience messaging.</small></button><button type="button" data-add-window="show-activity"><strong>Show activity</strong><small>Recent room events and connection status.</small></button></div>';
+addWindowDialog.innerHTML = '<header><div><div class="eyebrow">WORKSPACE</div><h2 id="add-window-title">Open a panel</h2></div><button class="square-icon" value="close" formmethod="dialog" aria-label="Close panel picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button></header><p>Choose a panel to reveal it and jump to its workspace. Drag a title bar to reorder panels, or hold Shift while dragging to place one freely. Resize from an edge or corner. Right-click a panel to hide it.</p><div class="add-window-options"><button type="button" data-add-window="sync-check"><strong>Sync check</strong><small>Manage the audience timing test.</small></button><button type="button" data-add-window="join-code"><strong>Room code &amp; QR</strong><small>Share the room with guests.</small></button><button type="button" data-add-window="effect-library"><strong>Effects library</strong><small>Choose and preview built-in looks.</small></button><button type="button" data-add-window="color-palette"><strong>Color palette</strong><small>Choose colors for live lighting and cue designs.</small></button><button type="button" data-add-window="cue-sheet"><strong>Songs &amp; beat cues</strong><small>Upload audio, analyze rhythm, and create a light score.</small></button><button type="button" data-add-window="keyframe-timeline"><strong>Keyframe timeline</strong><small>Arrange light changes along detected beats.</small></button><button type="button" data-add-window="crowd-preview"><strong>Audience preview</strong><small>Preview the selected show output.</small></button><button type="button" data-add-window="show-controls"><strong>Live controls</strong><small>Transport, output and audience messaging.</small></button><button type="button" data-add-window="show-activity"><strong>Show activity</strong><small>Recent room events and connection status.</small></button></div>';
 document.body.append(addWindowDialog);
 const consoleView = document.querySelector('#console');
 const consoleActions = consoleView?.querySelector('.console-heading-actions');
@@ -112,7 +112,7 @@ function applyWorkspaceSnapshot(snapshot) {
 function labelFor(card) {
   const labels = [
     ['audience-setup-card', 'AUDIENCE SYNC'], ['join-card', 'JOIN CODE'],
-    ['crowd-preview-card', 'CROWD MONITOR'], ['effects-card', 'LIGHT DESIGN'], ['custom-effect-maker-card', 'CUSTOM EFFECTS'], ['color-palette-card', 'COLOR PALETTE'],
+    ['crowd-preview-card', 'CROWD MONITOR'], ['effects-card', 'LIGHT DESIGN'], ['color-palette-card', 'COLOR PALETTE'],
     ['cue-builder-card', 'BEAT SEQUENCER'], ['keyframe-timeline-card', 'KEYFRAME TIMELINE'],
     ['live-controls-card', 'LIVE CONSOLE'], ['activity-card', 'ROOM ACTIVITY'],
   ];
@@ -142,7 +142,7 @@ function addWindowBar(card) {
   for (const [edge, description] of [['n','top edge'],['ne','top-right corner'],['e','right edge'],['se','bottom-right corner'],['s','bottom edge'],['sw','bottom-left corner'],['w','left edge'],['nw','top-left corner']]) {
     const resizeHandle = document.createElement('button');
     resizeHandle.className = 'workspace-resize-handle'; resizeHandle.type = 'button'; resizeHandle.dataset.resizeEdge = edge;
-    resizeHandle.setAttribute('aria-label', `Resize ${label} from the ${description}`); resizeHandle.title = `Resize from ${description}`;
+    resizeHandle.setAttribute('aria-label', `Resize ${label} from the ${description}`);
     if (edge === 'se') resizeHandle.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 15 15 5M9 15l6-6M13 15l2-2"/></svg>';
     resizeHandle.addEventListener('pointerdown', startResize, { passive: false });
     resizeHandle.addEventListener('keydown', resizeByKeyboard);
@@ -182,8 +182,7 @@ function setupRoots() {
         : card.classList.contains('join-card') ? 'join-code'
           : card.classList.contains('crowd-preview-card') ? 'crowd-preview'
               : card.classList.contains('effects-card') ? 'effect-library'
-                : card.classList.contains('custom-effect-maker-card') ? 'custom-effects'
-                  : card.classList.contains('color-palette-card') ? 'color-palette'
+                : card.classList.contains('color-palette-card') ? 'color-palette'
                   : card.classList.contains('keyframe-timeline-card') ? 'keyframe-timeline'
               : card.classList.contains('cue-builder-card') ? 'cue-sheet'
                 : card.classList.contains('live-controls-card') ? 'show-controls'
@@ -243,7 +242,6 @@ function updateDragField(event) {
 }
 function defaultColumns(card) {
   if (card.classList.contains('cue-builder-card') || card.classList.contains('keyframe-timeline-card')) return 12;
-  if (card.classList.contains('custom-effect-maker-card')) return 8;
   if (card.classList.contains('color-palette-card')) return 4;
   if (card.classList.contains('audience-setup-card') || card.classList.contains('live-controls-card')) return 8;
   if (card.classList.contains('join-card') || card.classList.contains('activity-card')) return 4;
@@ -311,28 +309,31 @@ function animateReflow(root, before) {
   });
 }
 function startDrag(event) {
-  if (event.button !== 0 || !event.isPrimary || event.target.closest('button') || resizeState || movingWindow || draggedWindow) return;
+  if (event.button !== 0 || event.isPrimary === false || event.target.closest('button') || resizeState || movingWindow || draggedWindow) return;
   const card = event.currentTarget.closest('.workspace-window');
-  if (!card) return;
+  const root = card?.closest('.workspace-grid');
+  if (!card || !root) return;
   event.preventDefault(); event.stopPropagation();
-  const root = card.closest('.workspace-grid');
   if (card.classList.contains('is-free-window') && card.parentElement === root) root.append(card);
   document.body.classList.add('workspace-gesture-active');
   movingWindow = card; card.classList.add('is-window-held');
   const rect = card.getBoundingClientRect();
-  pointerOrigin = { x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, id: event.pointerId, grabX: event.clientX - rect.left, grabY: event.clientY - rect.top, rect, captureTarget: event.currentTarget };
+  pointerOrigin = { x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, id: event.pointerId, grabX: event.clientX - rect.left, grabY: event.clientY - rect.top, rect, captureTarget: root };
   card.style.setProperty('--glass-x', `${Math.round((event.clientX - rect.left) / Math.max(1, rect.width) * 100)}%`);
   card.style.setProperty('--glass-y', `${Math.round((event.clientY - rect.top) / Math.max(1, rect.height) * 100)}%`);
   try {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    event.currentTarget.addEventListener('lostpointercapture', endDrag, { once: true });
+    // The dragged card is temporarily reparented to <body>. Capture on the
+    // stable grid root so that reparenting the titlebar cannot cancel capture
+    // and prematurely end the drag.
+    root.setPointerCapture(event.pointerId);
+    root.addEventListener('lostpointercapture', endDrag, { once: true });
   } catch {}
   window.addEventListener('pointermove', dragMove, true);
   window.addEventListener('pointerup', endDrag, { once: true, capture: true });
   window.addEventListener('pointercancel', endDrag, { once: true, capture: true });
 }
 function startResize(event) {
-  if (event.button !== 0 || !event.isPrimary || resizeState || movingWindow || draggedWindow) return;
+  if (event.button !== 0 || event.isPrimary === false || resizeState || movingWindow || draggedWindow) return;
   const card = event.currentTarget.closest('.workspace-window'), root = card?.closest('.workspace-grid');
   if (!card || !root) return;
   event.preventDefault(); event.stopPropagation();
@@ -347,14 +348,14 @@ function startResize(event) {
     columns, gridColumns, responsive: innerWidth <= 860,
     columnWidth: (root.clientWidth - gap * (gridColumns - 1)) / gridColumns + gap,
     edge: event.currentTarget.dataset.resizeEdge,
-    captureTarget: event.currentTarget,
+    captureTarget: root,
     freeX: Number(card.dataset.freeX) || 0, freeY: Number(card.dataset.freeY) || 0,
   };
   card.classList.add('is-resizing-window', 'is-window-held'); resizeState.readout?.setAttribute('aria-hidden', 'false');
   root.classList.add('is-resizing'); updateResizeReadout();
   try {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    event.currentTarget.addEventListener('lostpointercapture', endResize, { once: true });
+    root.setPointerCapture(event.pointerId);
+    root.addEventListener('lostpointercapture', endResize, { once: true });
   } catch {}
   window.addEventListener('pointermove', resizeMove, true);
   window.addEventListener('pointerup', endResize, { once: true, capture: true });
