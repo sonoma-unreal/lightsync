@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { WebSocket } from 'ws';
 
 const scenarios = process.env.LOAD_CLIENTS ? process.env.LOAD_CLIENTS.split(',').map(Number) : [50, 100, 250, 500];
-if (scenarios.some((n) => !Number.isSafeInteger(n) || n < 1 || n > 1000)) throw new Error('LOAD_CLIENTS must be a comma-separated list from 1 to 1000');
+if (scenarios.some((n) => !Number.isSafeInteger(n) || n < 1 || n > 2000)) throw new Error('LOAD_CLIENTS must be a comma-separated list from 1 to 2000');
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function freePort() {
   const server = net.createServer(); server.listen(0, '127.0.0.1'); await once(server, 'listening');
@@ -67,6 +67,13 @@ async function run(count) {
     const successfulClients = clients.filter((_ws, i) => outcomes[i]);
     await delay(150);
     const success = outcomes.filter(Boolean).length;
+    const syncTimes = new Array(successfulClients.length).fill(null);
+    successfulClients.forEach((ws, i) => ws.on('message', (raw) => { try { const m = JSON.parse(raw.toString()); if (m.type === 'sync' && syncTimes[i] === null) syncTimes[i] = performance.now(); } catch { /* malformed frame */ } }));
+    const syncStart = performance.now();
+    successfulClients.forEach((ws) => ws.send(JSON.stringify({ type: 'sync', clientSent: performance.now() })));
+    const syncDeadline = Date.now() + 15000;
+    while (Date.now() < syncDeadline && syncTimes.some((value) => value === null)) await delay(20);
+    const syncLatencies = syncTimes.filter((value) => value !== null).map((value) => value - syncStart);
     const marker = `load-${count}-${Date.now()}`;
     const cueTimes = Array(count).fill(null);
     successfulClients.forEach((ws, i) => ws.on('message', (raw) => { try { const m = JSON.parse(raw.toString()); if (m.state?.marquee === marker && cueTimes[i] === null) cueTimes[i] = performance.now(); } catch { /* malformed frame */ } }));
@@ -87,6 +94,7 @@ async function run(count) {
       clientsRequested: count, clientsConnected: success, connectionFailures: count - success,
       roomAndClientSetupMs: Number((connectStart - createStart + connectionBurstMs).toFixed(2)),
       connectionBurstMs: Number(connectionBurstMs.toFixed(2)),
+      clockSync: { replies: syncLatencies.length, missing: success - syncLatencies.length, p50Ms: percentile(syncLatencies, .5), p95Ms: percentile(syncLatencies, .95), p99Ms: percentile(syncLatencies, .99) },
       cueFanout: { delivered: cueLatency.length, p50Ms: percentile(cueLatency, .5), p95Ms: percentile(cueLatency, .95), p99Ms: percentile(cueLatency, .99) },
       blackoutFanout: { delivered: blackout.filter((v) => v !== null).length, p95Ms: percentile(blackout.filter((v) => v !== null), .95) },
       server: { rssMiB: Number((health.process.rssBytes / 1024 / 1024).toFixed(2)), cpuUserMs: Number((cpuUserMicros / 1000).toFixed(2)), cpuSystemMs: Number((cpuSystemMicros / 1000).toFixed(2)), cpuPercentOneCore: Number((((cpuUserMicros + cpuSystemMicros) / (serverWallMs * 1000)) * 100).toFixed(2)), eventLoopDelayMeanMs: Number(health.process.eventLoopDelayMeanMs.toFixed(2)), eventLoopDelayMaxMs: Number(health.process.eventLoopDelayMaxMs.toFixed(2)) },

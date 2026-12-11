@@ -1021,3 +1021,45 @@ body.operator-page :is(input:not([type=color]):not([type=range]):not([type=check
   .operator-page .color-palette-card .palette-presets{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .operator-page .custom-effect-step.is-selected{border-color:var(--desk-action)}
+
+/* Give the custom effect editor enough room for labels and controls to wrap. */
+.operator-page .custom-effect-maker-card{min-width:0;overflow:visible}
+.operator-page .custom-effect-maker-heading,.operator-page .custom-effect-save-row,.operator-page .custom-effect-step-form,.operator-page .custom-effect-step,.operator-page .custom-effect-maker-footer{min-width:0;max-width:100%}
+.operator-page .custom-effect-step-form label,.operator-page .custom-effect-step-controls label{min-width:0;overflow-wrap:anywhere}
+.operator-page .custom-effect-step-form input,.operator-page .custom-effect-step-form select,.operator-page .custom-effect-step-controls input,.operator-page .custom-effect-step-controls select{max-width:100%;min-width:0}
+.operator-page .custom-effect-step-form output{white-space:normal;overflow-wrap:anywhere}
+.operator-page .custom-effect-maker-footer p{min-width:0;flex:1 1 220px;overflow-wrap:anywhere}
+.operator-page .custom-effect-maker-footer button{flex:0 1 auto;white-space:normal}
+.palette-editor-dialog{width:min(620px,calc(100vw - 28px));max-height:min(82vh,760px);overflow:auto;padding:24px;border:1px solid var(--desk-line);border-radius:18px;background:color-mix(in srgb,var(--desk-panel) 90%,transparent);color:var(--desk-text);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 28px 90px #0009}
+.palette-editor-dialog::backdrop{background:#050608a8;backdrop-filter:blur(8px)}
+.palette-editor-dialog form{display:grid;gap:14px}.palette-editor-dialog header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--desk-line);padding-bottom:12px}.palette-editor-dialog h2{margin:4px 0}.palette-editor-dialog label{display:grid;gap:7px;font-size:12px;color:var(--desk-muted)}.palette-editor-dialog input{min-height:42px;padding:9px 12px;border:1px solid var(--desk-line);border-radius:10px;background:var(--desk-bg);color:var(--desk-text)}
+.palette-editor-color{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px;border:1px solid var(--desk-line);border-radius:10px}.palette-editor-color span{width:22px;height:22px;border-radius:7px;border:1px solid #ffffff55}.palette-editor-color button{min-width:0;white-space:normal;overflow-wrap:anywhere}.palette-editor-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.palette-context-menu{position:fixed;z-index:10000;display:grid;min-width:190px;padding:6px;border:1px solid var(--desk-line);border-radius:12px;background:var(--desk-panel);box-shadow:0 12px 32px #0009}.palette-context-menu[hidden]{display:none}.palette-context-menu button{padding:10px;border:0;border-radius:7px;background:transparent;color:var(--desk-text);text-align:left}.palette-context-menu button:hover{background:var(--desk-raised)}
+
+/* Keep window gestures reliable across text, touch, and pointer capture. */
+body.workspace-gesture-active{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important;overscroll-behavior:none}
+body.workspace-gesture-active *{user-select:none!important;-webkit-user-select:none!important}
+.operator-page .workspace-windowbar{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.operator-page .workspace-windowbar:active{cursor:grabbing}
+.operator-page .workspace-grid .workspace-resize-handle{z-index:15;width:18px;height:18px;right:auto;bottom:auto;padding:0;border:0;border-radius:5px;background:transparent;opacity:.22;transition:opacity .14s ease,background-color .14s ease,box-shadow .14s ease}
+.operator-page .workspace-grid .workspace-resize-handle:hover,.operator-page .workspace-grid .workspace-resize-handle:focus-visible,.operator-page .workspace-grid .workspace-window.is-resizing-window .workspace-resize-handle{opacity:1;background:color-mix(in srgb,var(--desk-action) 16%,var(--desk-panel));box-shadow:0 0 0 1px color-mix(in srgb,var(--desk-action) 65%,transparent)}
+.operator-page .workspace-grid [data-resize-edge="n"]{top:34px;left:28px;right:28px;width:auto;height:16px;cursor:ns-resize}
+.operator-page .workspace-grid [data-resize-edge="s"]{top:auto;bottom:0;left:20px;right:20px;width:auto;height:16px;cursor:ns-resize}
+.operator-page .workspace-grid [data-resize-edge="w"]{top:48px;right:auto;bottom:18px;left:0;width:16px;height:auto;cursor:ew-resize}
+.operator-page .workspace-grid [data-resize-edge="e"]{top:48px;right:0;bottom:18px;left:auto;width:16px;height:auto;cursor:ew-resize}
+.operator-page .workspace-grid [data-resize-edge="nw"]{top:34px;right:auto;bottom:auto;left:0;width:18px;height:18px;cursor:nwse-resize}
+.operator-page .workspace-grid [data-resize-edge="ne"]{top:34px;right:0;bottom:auto;left:auto;width:18px;height:18px;cursor:nesw-resize}
+.operator-page .workspace-grid [data-resize-edge="sw"]{top:auto;right:auto;bottom:0;left:0;width:18px;height:18px;cursor:nesw-resize}
+.operator-page .workspace-grid [data-resize-edge="se"]{top:auto;right:0;bottom:0;left:auto;width:18px;height:18px;cursor:nwse-resize}
+.operator-page .workspace-grid [data-resize-edge="n"]:before,.operator-page .workspace-grid [data-resize-edge="s"]:before{content:"";position:absolute;top:7px;right:44%;left:44%;height:2px;border-radius:2px;background:var(--desk-action);opacity:.75}
+.operator-page .workspace-grid [data-resize-edge="e"]:before,.operator-page .workspace-grid [data-resize-edge="w"]:before{content:"";position:absolute;top:42%;bottom:42%;left:7px;width:2px;border-radius:2px;background:var(--desk-action);opacity:.75}
+.operator-page .workspace-grid [data-resize-edge="nw"]:before,.operator-page .workspace-grid [data-resize-edge="ne"]:before,.operator-page .workspace-grid [data-resize-edge="sw"]:before{content:"";position:absolute;inset:5px;border-top:2px solid var(--desk-action);border-left:2px solid var(--desk-action);border-radius:2px;opacity:.75}
+.operator-page .workspace-grid [data-resize-edge="ne"]:before{transform:rotate(90deg)}
+.operator-page .workspace-grid [data-resize-edge="sw"]:before{transform:rotate(-90deg)}
+.operator-page .workspace-grid [data-resize-edge="se"] svg{width:12px;height:12px;opacity:.9}
+
+/* The preferences dialog fills the viewport; keep one scroll container inside it. */
+body:has(.controller-preferences-dialog[open]){overflow:hidden;overscroll-behavior:none}
+.controller-preferences-dialog{overflow:hidden}
+.controller-preferences-dialog form{display:block;box-sizing:border-box;width:min(100%,1060px);height:100%;min-height:0;max-height:100%;margin:0 auto;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.controller-preferences-dialog header{box-sizing:border-box;width:100%}
