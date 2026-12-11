@@ -893,18 +893,6 @@ body.operator-page :is(input:not([type=color]):not([type=range]):not([type=check
 .operator-page .toggle-row .toggle:after{border-radius:50%!important}
 .operator-page :is(.card,.workspace-window,.button,button,input,select,textarea,dialog,.workspace-add-button,.workspace-context-menu,.add-window-dialog,.controller-preferences-dialog,.effect-tile,.energy-presets button){border-radius:10px}
 .operator-page .workspace-window{border-radius:16px}
-.operator-page .workspace-windowbar{z-index:30;border-radius:15px 15px 0 0!important}
-.operator-page .workspace-window-controls{position:relative;z-index:40}
-.operator-page .workspace-minimize,.operator-page .workspace-hide{height:33px;border-radius:9px!important}
-.operator-page .workspace-grid .workspace-resize-handle{z-index:10;opacity:0}
-.operator-page .workspace-grid .workspace-resize-handle:not([data-resize-edge="se"]):hover,.operator-page .workspace-grid .workspace-resize-handle:not([data-resize-edge="se"]):focus-visible,.operator-page .workspace-grid .workspace-window.is-resizing-window .workspace-resize-handle:not([data-resize-edge="se"]){opacity:.55}
-.operator-page .workspace-grid [data-resize-edge="n"],.operator-page .workspace-grid [data-resize-edge="s"]{height:7px;left:14px;right:14px}
-.operator-page .workspace-grid [data-resize-edge="n"]{top:0}
-.operator-page .workspace-grid [data-resize-edge="s"]{bottom:0}
-.operator-page .workspace-grid [data-resize-edge="e"],.operator-page .workspace-grid [data-resize-edge="w"]{width:7px;top:40px;bottom:14px}
-.operator-page .workspace-grid [data-resize-edge="ne"],.operator-page .workspace-grid [data-resize-edge="nw"]{top:35px;width:13px;height:13px}
-.operator-page .workspace-grid [data-resize-edge="se"],.operator-page .workspace-grid [data-resize-edge="sw"]{bottom:0;width:14px;height:14px}
-.operator-page .workspace-windowbar .workspace-hide,.operator-page .workspace-windowbar .workspace-minimize{position:relative;z-index:40}
 .operator-page .workspace-window.color-palette-card{grid-column:span 4!important}
 .operator-page .workspace-add-button{position:static;z-index:2;width:38px;height:36px;flex:none;box-shadow:none}
 .operator-page .workspace-add-button:hover{transform:translateY(-1px);box-shadow:0 5px 14px #0003}
@@ -997,27 +985,9 @@ body.operator-page :is(input:not([type=color]):not([type=range]):not([type=check
 .palette-editor-color{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px;border:1px solid var(--desk-line);border-radius:10px}.palette-editor-color span{width:22px;height:22px;border-radius:7px;border:1px solid #ffffff55}.palette-editor-color button{min-width:0;white-space:normal;overflow-wrap:anywhere}.palette-editor-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .palette-context-menu{position:fixed;z-index:10000;display:grid;min-width:190px;padding:6px;border:1px solid var(--desk-line);border-radius:12px;background:var(--desk-panel);box-shadow:0 12px 32px #0009}.palette-context-menu[hidden]{display:none}.palette-context-menu button{padding:10px;border:0;border-radius:7px;background:transparent;color:var(--desk-text);text-align:left}.palette-context-menu button:hover{background:var(--desk-raised)}
 
-/* Keep window gestures reliable across text, touch, and pointer capture. */
+/* Keep selection and scrolling stable while a window gesture is in progress. */
 body.workspace-gesture-active{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important;overscroll-behavior:none}
 body.workspace-gesture-active *{user-select:none!important;-webkit-user-select:none!important}
-.operator-page .workspace-windowbar{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
-.operator-page .workspace-windowbar:active{cursor:grabbing}
-.operator-page .workspace-grid .workspace-resize-handle{z-index:15;width:18px;height:18px;right:auto;bottom:auto;padding:0;border:0;border-radius:5px;background:transparent;opacity:.22;transition:opacity .14s ease,background-color .14s ease,box-shadow .14s ease}
-.operator-page .workspace-grid .workspace-resize-handle:hover,.operator-page .workspace-grid .workspace-resize-handle:focus-visible,.operator-page .workspace-grid .workspace-window.is-resizing-window .workspace-resize-handle{opacity:1;background:color-mix(in srgb,var(--desk-action) 16%,var(--desk-panel));box-shadow:0 0 0 1px color-mix(in srgb,var(--desk-action) 65%,transparent)}
-.operator-page .workspace-grid [data-resize-edge="n"]{top:34px;left:28px;right:28px;width:auto;height:16px;cursor:ns-resize}
-.operator-page .workspace-grid [data-resize-edge="s"]{top:auto;bottom:0;left:20px;right:20px;width:auto;height:16px;cursor:ns-resize}
-.operator-page .workspace-grid [data-resize-edge="w"]{top:48px;right:auto;bottom:18px;left:0;width:16px;height:auto;cursor:ew-resize}
-.operator-page .workspace-grid [data-resize-edge="e"]{top:48px;right:0;bottom:18px;left:auto;width:16px;height:auto;cursor:ew-resize}
-.operator-page .workspace-grid [data-resize-edge="nw"]{top:34px;right:auto;bottom:auto;left:0;width:18px;height:18px;cursor:nwse-resize}
-.operator-page .workspace-grid [data-resize-edge="ne"]{top:34px;right:0;bottom:auto;left:auto;width:18px;height:18px;cursor:nesw-resize}
-.operator-page .workspace-grid [data-resize-edge="sw"]{top:auto;right:auto;bottom:0;left:0;width:18px;height:18px;cursor:nesw-resize}
-.operator-page .workspace-grid [data-resize-edge="se"]{top:auto;right:0;bottom:0;left:auto;width:18px;height:18px;cursor:nwse-resize}
-.operator-page .workspace-grid [data-resize-edge="n"]:before,.operator-page .workspace-grid [data-resize-edge="s"]:before{content:"";position:absolute;top:7px;right:44%;left:44%;height:2px;border-radius:2px;background:var(--desk-action);opacity:.75}
-.operator-page .workspace-grid [data-resize-edge="e"]:before,.operator-page .workspace-grid [data-resize-edge="w"]:before{content:"";position:absolute;top:42%;bottom:42%;left:7px;width:2px;border-radius:2px;background:var(--desk-action);opacity:.75}
-.operator-page .workspace-grid [data-resize-edge="nw"]:before,.operator-page .workspace-grid [data-resize-edge="ne"]:before,.operator-page .workspace-grid [data-resize-edge="sw"]:before{content:"";position:absolute;inset:5px;border-top:2px solid var(--desk-action);border-left:2px solid var(--desk-action);border-radius:2px;opacity:.75}
-.operator-page .workspace-grid [data-resize-edge="ne"]:before{transform:rotate(90deg)}
-.operator-page .workspace-grid [data-resize-edge="sw"]:before{transform:rotate(-90deg)}
-.operator-page .workspace-grid [data-resize-edge="se"] svg{width:12px;height:12px;opacity:.9}
 
 /* The preferences dialog fills the viewport; keep one scroll container inside it. */
 body:has(.controller-preferences-dialog[open]){overflow:hidden;overscroll-behavior:none}
@@ -1035,7 +1005,7 @@ body:has(.controller-preferences-dialog[open]){overflow:hidden;overscroll-behavi
 .operator-page .color-palette-card .screen-colors label{gap:8px}
 
 /* Keep panel chrome close to Windows caption controls and preserve a clean drag surface. */
-.operator-page .workspace-windowbar{display:flex;align-items:stretch;gap:0;height:40px;min-height:40px;margin:calc(0px - var(--workspace-bar-overhang-top,18px)) calc(0px - var(--workspace-bar-overhang-right,18px)) 14px calc(0px - var(--workspace-bar-overhang-left,18px));padding:0;position:relative;top:auto;overflow:visible!important;border-radius:15px 15px 0 0!important;border-bottom:1px solid color-mix(in srgb,var(--desk-line) 82%,transparent);background:var(--desk-panel);backdrop-filter:none;-webkit-backdrop-filter:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.operator-page .workspace-windowbar{display:flex;align-items:stretch;gap:0;height:40px;min-height:40px;margin:calc(0px - var(--workspace-bar-overhang-top,18px)) calc(0px - var(--workspace-bar-overhang-right,18px)) 14px calc(0px - var(--workspace-bar-overhang-left,18px));padding:0;position:relative;top:auto;z-index:30;overflow:visible!important;border-radius:15px 15px 0 0!important;border-bottom:1px solid color-mix(in srgb,var(--desk-line) 82%,transparent);background:var(--desk-panel);backdrop-filter:none;-webkit-backdrop-filter:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .operator-page .workspace-windowbar:active{cursor:grabbing}
 .operator-page .workspace-window-title{display:flex;align-items:center;min-width:0;padding:0 14px;overflow:hidden;color:var(--desk-text);font:500 12px "Segoe UI",var(--font);letter-spacing:0;text-overflow:ellipsis;white-space:nowrap}
 .operator-page .workspace-window-controls{display:flex;align-items:stretch;align-self:stretch;flex:none;gap:0;margin:0 0 0 auto;position:relative;z-index:40}
@@ -1058,3 +1028,8 @@ body:has(.controller-preferences-dialog[open]){overflow:hidden;overscroll-behavi
 .operator-page .workspace-grid [data-resize-edge="sw"]{top:auto;right:auto;bottom:0;left:0;width:16px;height:16px;cursor:nesw-resize}
 .operator-page .workspace-grid [data-resize-edge="se"]{top:auto;right:0;bottom:0;left:auto;width:16px;height:16px;cursor:nwse-resize}
 @media(max-width:600px){.operator-page .workspace-windowbar{height:36px;min-height:36px;margin:calc(0px - var(--workspace-bar-overhang-top,14px)) calc(0px - var(--workspace-bar-overhang-right,14px)) 12px calc(0px - var(--workspace-bar-overhang-left,14px));padding:0;border-radius:12px 12px 0 0!important}.operator-page .workspace-window-title{padding-inline:12px}.operator-page .workspace-windowbar .workspace-minimize,.operator-page .workspace-windowbar .workspace-hide{width:40px;min-width:40px;height:35px}.operator-page .workspace-grid .workspace-resize-handle{display:none!important}}
+/* Keep wheel, touch, and keyboard scrolling while removing hover-revealed scrollbar rails. */
+html:has(.operator-page){scrollbar-width:none!important;-ms-overflow-style:none!important}
+html:has(.operator-page)::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+.operator-page,.operator-page *{scrollbar-width:none!important;-ms-overflow-style:none!important}
+.operator-page::-webkit-scrollbar,.operator-page *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
