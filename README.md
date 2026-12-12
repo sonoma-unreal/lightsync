@@ -28,6 +28,8 @@ Host accounts use Neon Managed Auth with email/password signup, required email v
 
 Supported environment controls are `HOST`, `PORT`, `PUBLIC_BASE_URL`, `TRUST_PROXY_CIDRS` (optional comma-separated trusted proxy addresses/CIDRs), `SESSION_SECRET`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`, `DATABASE_URL`, `LOG_LEVEL`, `MAX_ROOMS` (default 100; maximum 1000), `MAX_AUDIENCE_PER_ROOM` (default 2000; maximum 10000), `MAX_WEBSOCKET_CONNECTIONS` (default 5000; maximum 20000), `SHOW_CONTROL_LEASE_MS` (default 30000; maximum 120000), `ROOM_LOOKUPS_PER_MINUTE` (default 300; maximum 60000, failed checks), `PUBLIC_ROOM_LOOKUPS_PER_MINUTE` (default twice `MAX_AUDIENCE_PER_ROOM`; maximum 20000, all public room lookups), and `OPERATOR_COMMANDS_PER_10_SECONDS` (default 200; maximum 2000). Production rejects debug and trace log levels. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SECURITY_PRIVACY.md](docs/SECURITY_PRIVACY.md), [docs/SAFETY.md](docs/SAFETY.md), and [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
+See the [Pep Rally QA report](docs/PEP_RALLY_QA_REPORT.md) for the latest local release-hardening results, load measurements, device-testing limits, and release recommendation.
+
 ## Deploying on Render
 
 LightSync is a Node web service, not a static site: its Fastify process serves the browser app and handles the `/ws` WebSocket endpoint. The repository includes [`render.yaml`](render.yaml) for a Render Blueprint deployment. Push the repository to GitHub, choose **New → Blueprint** in Render, and connect the repository containing `render.yaml`. The Blueprint configures `npm ci`, `npm start`, `/health`, the public Render URL, a generated signing secret, and the public network bind address.

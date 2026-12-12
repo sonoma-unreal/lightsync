@@ -20,6 +20,8 @@
 | Enhanced accessibility protection | Implemented | Defaults on; 1.5 flash/s cap; disabling requires controller acknowledgment |
 | Fixed device-light governor | Implemented | Rolling second cap of 3 on-edges and 333 ms minimum gap; not configurable |
 | Audience local off and emergency blackout | Implemented | Local output shutdown, room blackout bypasses ordinary command throttle |
+| Torch transition reconciliation | Implemented | Serialized on/off constraints apply the latest desired output; stale permission prompts are discarded and their returned tracks stopped. Unit regression coverage added; physical torch still needs phone testing. |
+| Immersive control auto-hide | Implemented | Show-state DOM updates refresh the immersion gate without resetting the five-second control hide timer; regression test covers pseudo-immersive state changes. |
 | Audience message | Implemented | Bounded plain text; message does not affect the torch |
 | Physical torch | Implemented, user-reported working | Browser/device support varies; this revision not physically verified |
 | Production desk diagnostics | Implemented | Live connection status, best RTT, rolling browser-to-room monotonic clock alignment, snapshot sequence, participant count, and bounded tab-local activity feed |
@@ -40,16 +42,18 @@
 
 ## Capacity harness
 
-Run `npm run load` for the 50, 100, 250, and 500 client scenarios. Use `LOAD_CLIENTS=1000 npm run load` for the stretch scenario. The harness reports successful concurrent connections, connection burst duration, cue and blackout fan-out latency percentiles, server RSS and CPU time, and event-loop delay. It uses loopback only and does not include TLS, reverse proxy, venue Wi-Fi, packet loss, phone browsers, sustained show traffic, or media uploads. These measurements are local process results, not a production capacity guarantee.
+Run `npm run load` for the 50, 100, 250, and 500 client scenarios. Use `$env:LOAD_CLIENTS='1000'; npm run load; Remove-Item Env:\LOAD_CLIENTS` in PowerShell for the stretch scenario. The harness now covers concurrent WebSocket joins, clock replies, a room state cue, sync admission, show start, an active heartbeat-effect state, and emergency blackout fan-out. It measures connection burst, timing/fan-out percentiles, server RSS and CPU time, and event-loop delay. It uses loopback only and does not include TLS, reverse proxy, venue Wi-Fi, packet loss, phone browsers, physical lights, sustained show traffic, or media uploads. These measurements are local process results, not a production capacity guarantee.
 
-Measured 2026-10-29 in one run on the current development machine after Phase 3 changes:
+Measured 2026-12-11 in one run on the current development machine after release-hardening changes:
 
-| Clients | Connected | Join burst | Cue fan-out p95 | Blackout p95 | Server RSS | CPU, one-core equivalent |
-|---:|---:|---:|---:|---:|---:|---:|
-| 50 | 50/50 | 24.29 ms | 2.24 ms | 2.28 ms | 70.67 MiB | 59.64% |
-| 100 | 100/100 | 41.17 ms | 3.55 ms | 3.63 ms | 74.60 MiB | 40.39% |
-| 250 | 250/250 | 99.68 ms | 7.43 ms | 7.63 ms | 78.14 MiB | 51.76% |
-| 500 | 500/500 | 175.34 ms | 11.02 ms | 11.38 ms | 83.69 MiB | 54.17% |
-| 1,000 | 1,000/1,000 | 369.82 ms | 20.57 ms | 21.36 ms | 91.58 MiB | 74.97% |
+| Clients | Connected | Join burst | Clock p95 | Cue p95 | Confirmed | Effect state p95 | Blackout p95 | RSS | CPU, one-core equivalent | Max event-loop delay |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 50 | 50/50 | 19.23 ms | 2.73 ms | 2.26 ms | 50 | 1.63 ms | 1.20 ms | 74.29 MiB | 21.96% | 21.02 ms |
+| 100 | 100/100 | 32.74 ms | 4.49 ms | 2.81 ms | 100 | 1.95 ms | 1.61 ms | 79.93 MiB | 21.23% | 29.07 ms |
+| 250 | 250/250 | 74.09 ms | 9.39 ms | 4.14 ms | 250 | 3.70 ms | 3.85 ms | 82.34 MiB | 27.54% | 26.71 ms |
+| 500 | 500/500 | 129.64 ms | 13.22 ms | 6.37 ms | 500 | 6.48 ms | 8.25 ms | 88.25 MiB | 40.59% | 29.11 ms |
+| 1,000 | 1,000/1,000 | 277.65 ms | 26.08 ms | 11.45 ms | 1,000 | 12.20 ms | 13.17 ms | 104.79 MiB | 48.08% | 37.13 ms |
 
-These are single-run values and vary between runs. The client and server both ran on loopback; no external network, TLS proxy or mobile devices were involved. The measured CPU percentage is the child server's CPU time divided by wall time (100% means one fully used logical core). Event-loop maximum delay ranged from 32.34 to 41.65 ms in the 50–500 run and was 41.48 ms in the 1,000-client run. Passing this synthetic harness does not establish production or venue-network capacity.
+These are single runs and vary between runs. The measured CPU percentage is child-process CPU time divided by wall time (100% means one fully used logical core). The server and simulated clients shared the local machine, so client-side processing contributes to scheduling pressure. No Render plan or school network was tested.
+
+See [PEP_RALLY_QA_REPORT.md](PEP_RALLY_QA_REPORT.md) for complete test scope, exact run details, limitations, and the release recommendation.

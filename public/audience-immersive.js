@@ -29,7 +29,7 @@ function isFullscreen() {
   return !!document.fullscreenElement || document.body.classList.contains('immersive-pseudo')
     || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 }
-function notifyImmersion() {
+function notifyImmersion({ reveal = true } = {}) {
   window.crowdImmersionActive = isFullscreen();
   document.body.classList.toggle('immersive-active', window.crowdImmersionActive);
   const showState = document.querySelector('#show-state')?.textContent?.trim().toLowerCase() || '';
@@ -38,7 +38,7 @@ function notifyImmersion() {
   if (fullscreenToggle) { const active = !!document.fullscreenElement || document.body.classList.contains('immersive-pseudo'); fullscreenToggle.textContent = active ? 'Exit full screen' : 'Full screen'; fullscreenToggle.setAttribute('aria-label', active ? 'Exit full screen' : 'Enter full screen'); }
   if (window.crowdImmersionActive) {
     gate.classList.add('hidden');
-    revealControls();
+    if (reveal) revealControls();
   } else {
     window.crowdEffectsVisible = false;
     document.body.classList.remove('audience-ui-visible');
@@ -61,16 +61,10 @@ function revealControls() {
 function updateGate() {
   const state = document.querySelector('#show-state')?.textContent?.trim().toLowerCase() || '';
   needsImmersion = state === 'show is live';
-  if (!needsImmersion) {
-    gate.classList.add('hidden');
-    return;
-  }
-  if (isFullscreen()) notifyImmersion();
-  else {
-    window.crowdImmersionActive = false;
-    document.body.classList.remove('immersive-active');
-    gate.classList.remove('hidden');
-  }
+  // State text changes should update the gate and audience output state, but
+  // must not restart the user's five-second control visibility timer.
+  notifyImmersion({ reveal: false });
+  gate.classList.toggle('hidden', isFullscreen() || !needsImmersion);
 }
 async function enterImmersive() {
   if (document.documentElement.requestFullscreen) {
@@ -98,7 +92,7 @@ fullscreenToggle?.addEventListener('click', () => {
   if (document.fullscreenElement || document.body.classList.contains('immersive-pseudo')) void exitImmersive();
   else void enterImmersive();
 });
-document.addEventListener('fullscreenchange', () => { notifyImmersion(); updateGate(); });
+document.addEventListener('fullscreenchange', updateGate);
 document.addEventListener('pointerdown', (event) => {
   if (!window.crowdImmersionActive || gate.contains(event.target)) return;
   revealControls();
@@ -106,5 +100,5 @@ document.addEventListener('pointerdown', (event) => {
 document.addEventListener('keydown', () => { if (window.crowdImmersionActive) revealControls(); });
 document.addEventListener('touchstart', () => { if (window.crowdImmersionActive) revealControls(); }, { passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { window.crowdEffectsVisible = false; window.dispatchEvent(new CustomEvent('crowdsync:immersion', { detail: { active: window.crowdImmersionActive, effectsVisible: false } })); } else if (window.crowdImmersionActive) revealControls(); });
-new MutationObserver(() => { updateGate(); notifyImmersion(); }).observe(document.querySelector('#show-state'), { childList: true, characterData: true, subtree: true });
+new MutationObserver(updateGate).observe(document.querySelector('#show-state'), { childList: true, characterData: true, subtree: true });
 updateGate();

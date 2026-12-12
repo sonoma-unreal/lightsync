@@ -97,9 +97,12 @@ export async function saveMusicTrack(file, { id = crypto.randomUUID(), plan, ana
 export async function deleteMusicTrack(id) { await transact('readwrite', (store) => store.delete(id)); }
 
 export async function reorderMusicTrack(id, direction) {
-  const tracks = await listMusicTracks(), index = tracks.findIndex((track) => track.id === id), next = index + Math.sign(direction);
+  const tracks = await listMusicTracks(), delta = Math.sign(Number(direction)), index = tracks.findIndex((track) => track.id === id), next = index + delta;
+  if (!Number.isFinite(Number(direction)) || delta === 0) return tracks;
   if (index < 0 || next < 0 || next >= tracks.length) return tracks;
   [tracks[index], tracks[next]] = [tracks[next], tracks[index]];
-  await Promise.all(tracks.map((track, order) => transact('readwrite', (store) => store.put({ ...track, order }))));
+  await transact('readwrite', (store) => {
+    tracks.forEach((track, order) => store.put({ ...track, order }));
+  });
   return listMusicTracks();
 }

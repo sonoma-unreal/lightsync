@@ -2,7 +2,7 @@ if (process.env.NODE_ENV !== 'test') {
   const { config } = await import('dotenv');
   config({ path: existsSync('.env') ? '.env' : '.env.local' });
 }
-import Fastify from 'fastify';
+import Fastify, { LogController } from 'fastify';
 import { WebSocketServer, WebSocket } from 'ws';
 import QRCode from 'qrcode';
 import crypto from 'node:crypto';
@@ -32,7 +32,7 @@ const app = Fastify({
   trustProxy: trustProxyCidrs.length ? trustProxyCidrs : false,
   // Render's frequent health probes are infrastructure noise. Keep warnings,
   // errors, and explicit application logs while omitting per-request JSON logs.
-  disableRequestLogging: true,
+  logController: new LogController({ disableRequestLogging: true }),
   logger: { level: process.env.LOG_LEVEL || 'info' },
   bodyLimit: 16 * 1024,
 });
@@ -44,6 +44,16 @@ const managedAccountCache = new Map();
 const managedAccountCacheTtlMs = 60_000;
 const wss = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: false });
 const rooms = new Map();
+const roomLifetimeMs = process.env.NODE_ENV === 'test' && Number.isSafeInteger(Number(process.env.LIGHTSYNC_TEST_ROOM_TTL_MS))
+  ? Math.max(100, Math.min(60_000, Number(process.env.LIGHTSYNC_TEST_ROOM_TTL_MS))) : 12 * 60 * 60 * 1000;
+function createRoomId() {
+  const controlled = process.env.NODE_ENV === 'test' && /^\d{6}$/.test(process.env.LIGHTSYNC_TEST_ROOM_ID || '')
+    ? process.env.LIGHTSYNC_TEST_ROOM_ID : null;
+  if (controlled && !rooms.has(controlled)) return controlled;
+  let id;
+  do { id = String(crypto.randomInt(100000, 1000000)); } while (rooms.has(id));
+  return id;
+}
 let shuttingDown = false;
 const loopDelay = monitorEventLoopDelay({ resolution: 20 });
 loopDelay.enable();
@@ -187,7 +197,7 @@ const roomState = (room, groupIndex = null, joinedCounts = null, operatorView = 
   const sectionLook = groupIndex === null ? null : room.sectionEffects?.[groupIndex];
   const counts = joinedCounts || countAudienceGroups(room);
   const visibleSectionEffects = operatorView ? room.sectionEffects || {} : sectionLook ? { [groupIndex]: sectionLook } : {};
-  return { id: room.id, name: room.name, status: room.status, effect: sectionLook?.effect || room.effect, rate: sectionLook?.rate ?? room.rate, torchEnabled: room.torchEnabled, screenMode: room.screenMode, screenColor: sectionLook?.screenColor || room.screenColor, accentColor: sectionLook?.accentColor || room.accentColor, enhancedProtection: room.enhancedProtection, startedAt: room.startedAt, pausedAt: room.pausedAt, epoch: room.epoch, sequence: room.sequence, audience: room.audience.size, waiting: room.waiting.size, groups: room.groups.map((name, index) => ({ index, name, joined: counts[index] || 0 })), sectionEffects: visibleSectionEffects, syncTest: room.syncTest, marquee: room.marquee, ...(includePlan ? { showPlan: room.showPlan } : {}) };
+  return { id: room.id, instance: room.instance, name: room.name, status: room.status, effect: sectionLook?.effect || room.effect, rate: sectionLook?.rate ?? room.rate, torchEnabled: room.torchEnabled, screenMode: room.screenMode, screenColor: sectionLook?.screenColor || room.screenColor, accentColor: sectionLook?.accentColor || room.accentColor, enhancedProtection: room.enhancedProtection, startedAt: room.startedAt, pausedAt: room.pausedAt, epoch: room.epoch, sequence: room.sequence, audience: room.audience.size, waiting: room.waiting.size, groups: room.groups.map((name, index) => ({ index, name, joined: counts[index] || 0 })), sectionEffects: visibleSectionEffects, syncTest: room.syncTest, marquee: room.marquee, ...(includePlan ? { showPlan: room.showPlan } : {}) };
 };
 function countAudienceGroups(room) {
   const counts = Array(room.groups.length).fill(0);
@@ -239,7 +249,7 @@ function roomFromSavedConfig(id, name, ownerSub, savedShowId, config = {}) {
     screenColor: colorsValid ? config.screenColor.toLowerCase() : '#25c3e8',
     accentColor: colorsValid ? config.accentColor.toLowerCase() : '#a855f7',
     startedAt: 0, pausedAt: 0, epoch: 0, sequence: 0, lastCommandId: 0, lastAudiencePresenceAt: 0,
-    expiresAt: Date.now() + 12 * 60 * 60 * 1000, audience: new Set(), waiting: new Set(), operators: new Set(), clockProbes: new Map(),
+    expiresAt: Date.now() + roomLifetimeMs, audience: new Set(), waiting: new Set(), operators: new Set(), clockProbes: new Map(),
     audienceIndex: 0, groups, sectionEffects, syncTest: { active: false, completed: false, testId: 0, startedAt: 0 },
     marquee: typeof config.marquee === 'string' ? config.marquee.replace(/[<>]/g, '').trim().slice(0, 90) : '',
     showPlan,
@@ -480,7 +490,7 @@ app.post('/api/account/shows/:id/continue', async (req, reply) => {
   if (!room) {
     if (rooms.size >= maxRooms) return reply.code(503).send({ error: 'Room capacity reached' });
     let id;
-    do { id = String(crypto.randomInt(100000, 1000000)); } while (rooms.has(id));
+    id = createRoomId();
     room = roomFromSavedConfig(id, saved.name, account.sub, saved.id, saved.config);
     rooms.set(id, room);
     await saveRoomSnapshot(room);
@@ -517,7 +527,7 @@ app.get('/join/:id', async (req, reply) => {
   return reply.type('text/html; charset=utf-8').send(await fs.readFile(path.join(publicDir, 'audience.html')));
 });
 app.get('/assets/:file', async (req, reply) => {
-  const allowed = new Set(['home.js', 'login.js', 'auth-session.js', 'operator.js', 'operator-connection.js', 'audience.js', 'audience-immersive.js', 'controller-workspace.js', 'show-planner.js', 'music-playlist.js', 'keyframe-editor.js', 'custom-color-picker.js', 'lucide.js', 'safety.js', 'styles.css', 'offset-wheel.html', 'offset-wheel.css', 'offset-wheel.js', 'preview-qr.svg', 'host-intro-bootstrap.js']);
+  const allowed = new Set(['home.js', 'login.js', 'auth-session.js', 'operator.js', 'operator-connection.js', 'reconnect-policy.js', 'audience.js', 'audience-immersive.js', 'controller-workspace.js', 'show-planner.js', 'music-playlist.js', 'keyframe-editor.js', 'custom-color-picker.js', 'lucide.js', 'safety.js', 'torch-actuator.js', 'audience-state-gate.js', 'clock-sync.js', 'styles.css', 'offset-wheel.html', 'offset-wheel.css', 'offset-wheel.js', 'preview-qr.svg', 'host-intro-bootstrap.js']);
   if (!allowed.has(req.params.file)) return reply.code(404).send({ error: 'Not found' });
   reply.header('Cache-Control', 'no-store');
   const mimeType = req.params.file.endsWith('.html') ? 'text/html; charset=utf-8' : req.params.file.endsWith('.css') ? 'text/css; charset=utf-8' : req.params.file.endsWith('.png') ? 'image/png' : req.params.file.endsWith('.svg') ? 'image/svg+xml' : 'text/javascript; charset=utf-8';
@@ -533,8 +543,7 @@ app.post('/api/rooms', async (req, reply) => {
   if (rooms.size >= maxRooms) return reply.code(503).send({ error: 'Room capacity reached' });
   const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 48) : '';
   if (!name) return reply.code(400).send({ error: 'Enter a show name' });
-  let id;
-  do { id = String(crypto.randomInt(100000, 1000000)); } while (rooms.has(id));
+  const id = createRoomId();
   const room = roomFromSavedConfig(id, name, account.sub, null);
   let savedShowId;
   try {
@@ -558,7 +567,7 @@ app.get('/api/rooms/:id', async (req, reply) => {
     if (!rate.allowed) { reply.header('Retry-After', String(rate.retryAfter)); return reply.code(429).send({ error: 'Too many code checks; try again in a minute' }); }
     return reply.code(404).send({ error: 'Show not found' });
   }
-  return { room: { id: room.id, name: room.name } };
+  return { room: { id: room.id, instance: room.instance, name: room.name, epoch: room.epoch, sequence: room.sequence } };
 });
 app.get('/api/operator/state', async (req, reply) => {
   const auth = authenticate(req, reply); if (!auth) return;
@@ -604,8 +613,7 @@ app.post('/api/operator/rotate-code', async (req, reply) => {
   const room = auth.room;
   if (room.status !== 'idle' || room.audience.size || room.waiting.size || room.syncTest.active) return reply.code(409).send({ error: 'Refresh the join code before guests join and before the show starts' });
   const previousId = room.id;
-  let id;
-  do { id = String(crypto.randomInt(100000, 1000000)); } while (rooms.has(id));
+  const id = createRoomId();
   rooms.delete(previousId); room.id = id; room.instance = crypto.randomUUID(); room.lastCommandId = 0;
   rooms.set(id, room);
   const token = issueToken({ role: 'operator', room: id, instance: room.instance });
@@ -646,8 +654,8 @@ wss.on('connection', (ws) => {
     if (!(ws.role === 'operator' && emergency)) rateWindow.push(now);
     if (ws.role === 'operator' && (!ws.claims || ws.claims.exp <= now || !rooms.has(ws.room.id) || rooms.get(ws.room.id) !== ws.room)) return ws.close(1008, 'Operator session expired');
     if (message.type === 'sync' && Number.isFinite(message.clientSent)) {
-      if (!ws.role || Object.keys(message).some((key) => !['type', 'clientSent'].includes(key)) || !Number.isFinite(message.clientSent) || message.clientSent < 0 || message.clientSent > Number.MAX_SAFE_INTEGER) return ws.close(1008, 'Invalid sync message');
-      const serverReceived = serverNow(); send(ws, { type: 'sync', clientSent: message.clientSent, serverReceived, serverSent: serverNow() }); return;
+      if (!ws.role || Object.keys(message).some((key) => !['type', 'clientSent', 'probeId'].includes(key)) || !Number.isFinite(message.clientSent) || message.clientSent < 0 || message.clientSent > Number.MAX_SAFE_INTEGER || (message.probeId !== undefined && (typeof message.probeId !== 'string' || !/^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(message.probeId)))) return ws.close(1008, 'Invalid sync message');
+      const serverReceived = serverNow(); send(ws, { type: 'sync', clientSent: message.clientSent, ...(message.probeId ? { probeId: message.probeId } : {}), serverReceived, serverSent: serverNow() }); return;
     }
     if (message.type === 'controller-ping') {
       if (ws.role !== 'audience' || Object.keys(message).some((key) => !['type', 'probeId', 'clientSent'].includes(key)) || typeof message.probeId !== 'string' || !/^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(message.probeId) || !Number.isFinite(message.clientSent) || message.clientSent < 0 || message.clientSent > Number.MAX_SAFE_INTEGER) return ws.close(1008, 'Invalid controller ping');
@@ -691,7 +699,10 @@ wss.on('connection', (ws) => {
         if (confirmed) { ws.confirmed = true; ws.reconnectToken = message.reconnectToken; ws.audienceIndex = room.audienceIndex++; ws.groupIndex = Number.isSafeInteger(reconnectClaims.groupIndex) ? reconnectClaims.groupIndex : null; room.audience.add(ws); }
         else { ws.confirmed = false; room.waiting.add(ws); }
       }
-      send(ws, { type: 'welcome', serverNow: serverNow(), audienceIndex: ws.audienceIndex ?? null, audienceSeed: ws.audienceSeed ?? null, groupIndex: ws.groupIndex ?? null, state: roomState(room, ws.groupIndex ?? null) });
+      // A welcome snapshot can contain changed audience counts even when no
+      // room mutation has published yet. Give it a unique authoritative version.
+      if (message.role === 'audience') room.sequence++;
+      send(ws, { type: 'welcome', serverNow: serverNow(), audienceIndex: ws.audienceIndex ?? null, audienceSeed: ws.audienceSeed ?? null, groupIndex: ws.groupIndex ?? null, state: roomState(room, ws.groupIndex ?? null, null, ws.role === 'operator', true) });
       publishPresence(room);
       return;
     }
@@ -706,13 +717,14 @@ wss.on('connection', (ws) => {
     if (Object.keys(message).some((key) => !['type', 'testId', 'command', 'commandId', 'effect', 'rate', 'value', 'enabled', 'acknowledgedRisk', 'screenColor', 'accentColor', 'text', 'plan', 'groups', 'groupIndex'].includes(key))) return ws.close(1008, 'Unexpected message field');
     if (ws.role === 'audience' && message.type === 'confirm-sync') {
       if (Object.keys(message).some((key) => !['type', 'testId', 'groupIndex'].includes(key)) || !Number.isSafeInteger(message.testId) || (message.groupIndex !== undefined && message.groupIndex !== null && (!Number.isSafeInteger(message.groupIndex) || message.groupIndex < 0 || message.groupIndex >= ws.room.groups.length)) || (ws.room.groups.length === 0 && message.groupIndex !== undefined && message.groupIndex !== null)) return ws.close(1008, 'Invalid sync confirmation');
-      if (ws.confirmed) return send(ws, { type: 'joined', reconnectToken: ws.reconnectToken, groupIndex: ws.groupIndex ?? null, state: roomState(ws.room, ws.groupIndex ?? null) });
+      if (ws.confirmed) return send(ws, { type: 'joined', reconnectToken: ws.reconnectToken, groupIndex: ws.groupIndex ?? null, state: roomState(ws.room, ws.groupIndex ?? null, null, false, true) });
       if (!ws.room.syncTest.active || message.testId !== ws.room.syncTest.testId) return send(ws, { type: 'error', message: 'Wait for the controller to start the sync test before confirming' });
       if (ws.room.groups.length && message.groupIndex === undefined) return send(ws, { type: 'error', message: 'Choose an audience section before confirming sync' });
       ws.room.waiting.delete(ws); ws.room.audience.add(ws); ws.confirmed = true; ws.audienceIndex = ws.room.audienceIndex++; ws.groupIndex = message.groupIndex ?? null;
       ws.reconnectToken = issueToken({ role: 'audience', room: ws.room.id, instance: ws.room.instance, session: crypto.randomUUID(), ...(ws.groupIndex === null ? {} : { groupIndex: ws.groupIndex }) }, Math.max(1, ws.room.expiresAt - Date.now()));
       if (ws.room.waiting.size === 0) ws.room.syncTest = { ...ws.room.syncTest, active: false, completed: true };
-      send(ws, { type: 'joined', reconnectToken: ws.reconnectToken, groupIndex: ws.groupIndex ?? null, state: roomState(ws.room, ws.groupIndex ?? null) }); publishPresence(ws.room); return;
+      ws.room.sequence++;
+      send(ws, { type: 'joined', reconnectToken: ws.reconnectToken, groupIndex: ws.groupIndex ?? null, state: roomState(ws.room, ws.groupIndex ?? null, null, false, true) }); publishPresence(ws.room); return;
     }
     if (ws.role === 'operator' && message.type === 'command') {
       if (!validateCommand(message)) return send(ws, { type: 'error', message: 'Invalid command structure', command: typeof message.command === 'string' ? message.command.slice(0, 32) : 'unknown', commandId: Number.isSafeInteger(message.commandId) ? message.commandId : null });
@@ -779,7 +791,7 @@ const roomExpiryTimer = setInterval(() => {
     for (const ws of [...room.audience, ...room.waiting, ...room.operators]) ws.close(1000, 'Show expired');
     rooms.delete(id);
   } }
-}, 60_000);
+}, process.env.NODE_ENV === 'test' ? 25 : 60_000);
 roomExpiryTimer.unref();
 await app.listen({ port, host });
 let shutdownPromise = null;

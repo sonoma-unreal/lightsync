@@ -28,3 +28,5 @@ The browser's `Origin` must exactly equal the configured `PUBLIC_BASE_URL` origi
 
 Physical torch requires a browser/device that exposes the camera torch constraint and normally requires HTTPS (except localhost). Choose Torch flash in Settings and accept the browser permission prompt. If permission is denied or the capability is missing, LightSync can switch to screen output. Screen mode needs no camera permission and uses the controller's chosen colors; screen effects follow the same update ceiling.
 
+If you switch to screen output or leave while a camera permission prompt is open, any stream returned by that older prompt is discarded and stopped. If torch output is already changing when you turn it off, LightSync serializes the off request after the in-flight change and then stops its track. A browser or phone can still reject flashlight constraints; in that case the app falls back to screen output. Test torch behavior on the exact phone/browser before an event.
+

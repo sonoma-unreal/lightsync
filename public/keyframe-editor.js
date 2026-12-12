@@ -7,7 +7,7 @@ const downbeatCache = new WeakMap();
 function lowerBound(values, target) { let low = 0, high = values.length; while (low < high) { const middle = (low + high) >>> 1; if (values[middle] < target) low = middle + 1; else high = middle; } return low; }
 const hueColor = (h, s, v = 1) => { const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c, [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]; return `#${[r, g, b].map(value => Math.round((value + m) * 255).toString(16).padStart(2, '0')).join('')}`; };
 function colorHueSaturation(hex) { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min; let h = 0; if (d) h = max === r ? 60 * (((g - b) / d) % 6) : max === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4); return { h: (h + 360) % 360, s: max ? d / max : 0, v: max }; }
-let activePlan = null, activeAnalysis = null, lastTimelineAnalysis = null, activeUpdate = null, selectedIndex = 0, activePlaybackIndex = -1, activePlaybackTimeMs = null, scrubTimeMs = null, followPlayback = true, timelineZoom = 1, timelineStartMs = 0, lastTimelineDuration = 0, redraw = null, inspectorTab = 'properties', drag = null;
+let activePlan = null, activeAnalysis = null, activeBeatTimes = null, lastTimelineAnalysis = null, activeUpdate = null, selectedIndex = 0, activePlaybackIndex = -1, activePlaybackTimeMs = null, lastPlaybackDrawAt = 0, scrubTimeMs = null, followPlayback = true, timelineZoom = 1, timelineStartMs = 0, lastTimelineDuration = 0, redraw = null, inspectorTab = 'properties', drag = null;
 function styleAt(plan, index, table, indices) { return table[indices[index] ?? 0] || { effect: 'pulse', screenColor: plan?.cues?.[0]?.screenColor || '#f4f1e8' }; }
 function encodeBeatMap(times) {
   let prior = 0, encoded = '';
@@ -22,7 +22,10 @@ function encodeBeatMap(times) {
 function drawTimeline(canvas, times, table, indices, playbackIndex = activePlaybackIndex) {
   if (!canvas || !times?.length || !activePlan) return;
   const rect = canvas.getBoundingClientRect(), width = Math.max(1, rect.width), height = 236, dpr = Math.min(2, devicePixelRatio || 1), duration = Math.max(1, activePlan.durationMs);
-  canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr); canvas.style.height = `${height}px`;
+  const pixelWidth = Math.round(width * dpr), pixelHeight = Math.round(height * dpr);
+  if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+  if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+  canvas.style.height = `${height}px`;
   const ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const light = document.body.dataset.theme === 'light', bg = light ? '#f5f4ef' : '#0c0c0b', line = light ? '#d5d3cc' : '#292927', muted = light ? '#696860' : '#99978f', text = light ? '#252521' : '#ecebe5', panel = light ? '#ebeae4' : '#171716';
   if (duration !== lastTimelineDuration || (activeAnalysis && activeAnalysis !== lastTimelineAnalysis)) { timelineZoom = 1; timelineStartMs = 0; lastTimelineDuration = duration; lastTimelineAnalysis = activeAnalysis; }
@@ -99,7 +102,10 @@ function renderBeatList(panel, times, table, indices) {
 function renderKeyframeEditor(plan, onUpdate, resetSelection = true, analysis = null) {
   const shell = document.querySelector('#keyframe-editor'); if (!shell) return;
   activePlan = plan; activeAnalysis = analysis; activeUpdate = onUpdate;
-  const times = plan?.beatMap ? decodeBeatMap(plan.beatMap, plan.durationMs) : null; shell.classList.toggle('hidden', !times); if (!times) return;
+  const times = plan?.beatMap ? decodeBeatMap(plan.beatMap, plan.durationMs) : null;
+  activeBeatTimes = times;
+  shell.classList.toggle('hidden', !times);
+  if (!times) { activePlan = null; activeAnalysis = null; activeUpdate = null; lastTimelineAnalysis = null; lastTimelineDuration = 0; activePlaybackIndex = -1; activePlaybackTimeMs = null; scrubTimeMs = null; redraw = null; resizeObserver?.disconnect(); resizeObserver = null; return; }
   const initial = { effect: plan.cues[0].effect, screenColor: plan.cues[0].screenColor }, table = plan.beatStyleTable?.length ? plan.beatStyleTable : [initial];
   let indices = plan.beatStyles ? decodeBeatStyles(plan.beatStyles, times.length, table) : null; if (!indices) indices = Array(times.length).fill(0);
   if (resetSelection) selectedIndex = Math.min(selectedIndex, times.length - 1);
@@ -153,9 +159,22 @@ function renderKeyframeEditor(plan, onUpdate, resetSelection = true, analysis = 
 }
 let resizeObserver = null;
 export function setKeyframePlaybackTime(elapsedMs) {
-  activePlaybackTimeMs = Number.isFinite(elapsedMs) ? elapsedMs : null;
-  if (!activePlan?.beatMap || elapsedMs === null || !Number.isFinite(elapsedMs) || elapsedMs < 0 || elapsedMs >= activePlan.durationMs) { activePlaybackIndex = -1; activePlaybackTimeMs = null; redraw?.(); return; }
-  const times = decodeBeatMap(activePlan.beatMap, activePlan.durationMs); if (!times) return; let low = 0, high = times.length; while (low < high) { const middle = (low + high) >> 1; if (times[middle] <= elapsedMs) low = middle + 1; else high = middle; } activePlaybackIndex = low - 1; redraw?.();
+  const previousIndex = activePlaybackIndex;
+  const hadPlaybackTime = activePlaybackTimeMs !== null;
+  const validTime = activeBeatTimes && Number.isFinite(elapsedMs) && elapsedMs >= 0 && elapsedMs < activePlan?.durationMs;
+  activePlaybackTimeMs = validTime ? elapsedMs : null;
+  if (!validTime) {
+    activePlaybackIndex = -1;
+    if (previousIndex !== -1 || hadPlaybackTime) { lastPlaybackDrawAt = performance.now(); redraw?.(); }
+    return;
+  }
+  let low = 0, high = activeBeatTimes.length;
+  while (low < high) { const middle = (low + high) >> 1; if (activeBeatTimes[middle] <= elapsedMs) low = middle + 1; else high = middle; }
+  activePlaybackIndex = low - 1;
+  const now = performance.now();
+  // Playback updates arrive at 25 Hz. Keep the playhead smooth enough to read
+  // while avoiding a full waveform and cue-lane repaint on every preview tick.
+  if (activePlaybackIndex !== previousIndex || now - lastPlaybackDrawAt >= 100) { lastPlaybackDrawAt = now; redraw?.(); }
 }
 export { renderKeyframeEditor };
 window.addEventListener('crowdsync:theme', () => redraw?.());
